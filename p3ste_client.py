@@ -1,0 +1,111 @@
+import os
+import json
+import requests
+import urllib3
+from pathlib import Path
+
+# Disable SSL warnings since internal KAI certificate may use internal CA
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+BASE_URL = "https://api.kai.id/p3ste"
+SESSION_FILE = Path(__file__).parent / "session.json"
+
+class P3SteClient:
+    def __init__(self):
+        self.session = requests.Session()
+        self.session.verify = False
+        self.token = None
+        self.user_data = None
+        self.load_session()
+
+    def load_session(self):
+        if SESSION_FILE.exists():
+            try:
+                with open(SESSION_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    self.token = data.get("token")
+                    self.user_data = data.get("user")
+                    if self.token:
+                        self.session.headers.update({
+                            "Authorization": f"Bearer {self.token}",
+                            "Accept": "application/json",
+                            "User-Agent": "P3STE-PC/1.0.0 (Windows NT)"
+                        })
+            except Exception:
+                pass
+
+    def save_session(self, token, user_data):
+        self.token = token
+        self.user_data = user_data
+        self.session.headers.update({
+            "Authorization": f"Bearer {self.token}",
+            "Accept": "application/json",
+            "User-Agent": "P3STE-PC/1.0.0 (Windows NT)"
+        })
+        with open(SESSION_FILE, "w", encoding="utf-8") as f:
+            json.dump({
+                "token": token,
+                "user": user_data
+            }, f, indent=2)
+
+    def logout(self):
+        self.token = None
+        self.user_data = None
+        if SESSION_FILE.exists():
+            SESSION_FILE.unlink()
+        self.session.headers.pop("Authorization", None)
+
+    def login(self, nipp, password):
+        url = f"{BASE_URL}/auth/login"
+        payload = {
+            "nipp": str(nipp).strip(),
+            "password": str(password).strip()
+        }
+        resp = self.session.post(url, json=payload, timeout=15)
+        res_json = resp.json()
+
+        if resp.status_code == 200 and res_json.get("status") == 200:
+            content = res_json.get("content", {})
+            token = content.get("token") or content.get("access_token")
+            user = content.get("user") or content
+            self.save_session(token, user)
+            return True, "Login Berhasil!"
+        else:
+            msg = res_json.get("message", "Gagal login. Periksa NIPP / Password Anda.")
+            return False, msg
+
+    def check_auth(self):
+        if not self.token:
+            return False
+        try:
+            resp = self.session.get(f"{BASE_URL}/get-banner", timeout=10)
+            return resp.status_code == 200
+        except Exception:
+            return False
+
+    def get_daftar_perawatan(self, page=1, limit=15):
+        """
+        Endpoint resmi checklist perawatan
+        """
+        url = f"{BASE_URL}/checklist"
+        params = {
+            "page": page,
+            "limit": limit
+        }
+        resp = self.session.get(url, params=params, timeout=15)
+        return resp.json()
+
+    def get_content_checklist(self, checklist_header_id):
+        """
+        Mengambil detail aset & butir checklist
+        """
+        url = f"{BASE_URL}/checklist/content"
+        params = {
+            "checklist_header_id": checklist_header_id
+        }
+        resp = self.session.get(url, params=params, timeout=15)
+        return resp.json()
+
+    def upload_foto_aset(self, endpoint_url, fields, files):
+        resp = self.session.post(endpoint_url, data=fields, files=files, timeout=45)
+        return resp.json()
