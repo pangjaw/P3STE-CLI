@@ -276,7 +276,13 @@ def import_from_excel(file_path):
     
     parsed_items = []
     skipped_empty = 0
-    
+    kegiatan_data = {
+        "result": "baik",
+        "change_component": "-",
+        "identification_problem": "-",
+        "plan_problem": "-"
+    }
+
     # Cari letak baris header secara dinamis (baris 1 s/d 10)
     header_row = None
     col_map = {}
@@ -310,15 +316,30 @@ def import_from_excel(file_path):
         
         if not item_id_val:
             continue
+
+        clean_fl = str(funcloc_val).strip() if funcloc_val else ""
+        clean_res = str(result_val).strip() if result_val is not None else ""
+
+        # Tangkap nilai evaluasi kegiatan
+        id_str = str(item_id_val).strip().upper()
+        if id_str == "KEGIATAN_HASIL":
+            kegiatan_data["result"] = clean_res.lower() if clean_res else "baik"
+            continue
+        elif id_str == "KEGIATAN_KOMPONEN":
+            kegiatan_data["change_component"] = clean_res if clean_res else "-"
+            continue
+        elif id_str == "KEGIATAN_MASALAH":
+            kegiatan_data["identification_problem"] = clean_res if clean_res else "-"
+            continue
+        elif id_str == "KEGIATAN_RENCANA":
+            kegiatan_data["plan_problem"] = clean_res if clean_res else "-"
+            continue
             
         try:
             item_id = int(item_id_val)
         except ValueError:
             continue
             
-        clean_fl = str(funcloc_val).strip()
-        clean_res = str(result_val).strip() if result_val is not None else ""
-        
         if clean_res:
             # Normalisasi nilai pilihan
             low = clean_res.lower()
@@ -342,7 +363,7 @@ def import_from_excel(file_path):
         else:
             skipped_empty += 1
             
-    return parsed_items, skipped_empty
+    return parsed_items, skipped_empty, kegiatan_data
 
 def export_to_csv(checklist_header_id, flat_items, output_path):
     """

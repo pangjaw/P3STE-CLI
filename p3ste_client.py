@@ -115,7 +115,7 @@ class P3SteClient:
         resp = self.session.get(url, timeout=15)
         return resp.json()
 
-    def save_checklist(self, checklist_header_id, checklist_items, start_time=None, longitude="106.8", latitude="-6.2"):
+    def save_checklist(self, checklist_header_id, checklist_items, start_time=None, longitude="106.8", latitude="-6.2", evaluation=None):
         """
         Menyimpan butir isian checklist dan header ke server P3-STE.
         checklist_items: list of dict {'id': int, 'funcloc': str, 'result': str}
@@ -124,15 +124,31 @@ class P3SteClient:
             from datetime import datetime
             start_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+        header_data = {
+            "id": int(checklist_header_id),
+            "start": str(start_time),
+            "longitude": str(longitude),
+            "latitude": str(latitude)
+        }
+
+        if evaluation and isinstance(evaluation, dict):
+            res_val = str(evaluation.get("result", "baik")).lower()
+            header_data["result"] = res_val
+            header_data["change_component"] = str(evaluation.get("change_component", "-"))
+            header_data["identification_problem"] = str(evaluation.get("identification_problem", "-"))
+            header_data["plan_problem"] = str(evaluation.get("plan_problem", "-"))
+
         payload = {
-            "checklist_header": {
-                "id": int(checklist_header_id),
-                "start": str(start_time),
-                "longitude": str(longitude),
-                "latitude": str(latitude)
-            },
+            "checklist_header": header_data,
             "checklist": checklist_items
         }
+
+        if evaluation and isinstance(evaluation, dict):
+            payload["result"] = header_data.get("result")
+            payload["change_component"] = header_data.get("change_component")
+            payload["identification_problem"] = header_data.get("identification_problem")
+            payload["plan_problem"] = header_data.get("plan_problem")
+
         resp = self.session.post(f"{BASE_URL}/checklist/save", json=payload, timeout=30)
         return resp.json()
 

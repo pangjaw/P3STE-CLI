@@ -191,11 +191,14 @@ def handle_form_checklist_menu(client):
                 
             print(f"\n [*] Membaca data dari: {file_path.name} ...")
             try:
+                kegiatan_data = None
                 if file_path.suffix.lower() == ".csv":
                     parsed_items, skipped_empty = checklist_form.import_from_csv(str(file_path))
                 else:
-                    parsed_items, skipped_empty = checklist_form.import_from_excel(str(file_path))
+                    parsed_items, skipped_empty, kegiatan_data = checklist_form.import_from_excel(str(file_path))
                 print(f" [+] Berhasil membaca {len(parsed_items)} butir terisi ({skipped_empty} baris kosong).")
+                if kegiatan_data:
+                    print(f" [+] Ringkasan Kegiatan: Hasil='{kegiatan_data.get('result', 'baik')}' | Komponen='{kegiatan_data.get('change_component', '-')}' | Masalah='{kegiatan_data.get('identification_problem', '-')}' | Rencana='{kegiatan_data.get('plan_problem', '-')}'")
                 
                 if not parsed_items:
                     print(" [!] Tidak ada isian data yang ditemukan dalam kolom input Excel.")
@@ -211,7 +214,7 @@ def handle_form_checklist_menu(client):
                 konf = input(f"\n Kirim {len(parsed_items)} butir isian ini ke server P3-STE KAI? [Y/N]: ").strip().upper()
                 if konf == 'Y':
                     print("\n [*] Mengirim data ke server KAI...")
-                    res_save = client.save_checklist(hid, parsed_items)
+                    res_save = client.save_checklist(hid, parsed_items, evaluation=kegiatan_data)
                     if res_save.get("status") == 200:
                         print(f" [+] BERHASIL! {len(parsed_items)} butir tersimpan di server.")
                         # Refresh data lokal
