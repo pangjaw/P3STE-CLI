@@ -317,13 +317,13 @@ class P3SteClient:
         resp = self.session.post(endpoint_url, data=fields, files=files, timeout=45)
         return resp.json()
 
-def generate_order_confirmation(funcloc_list, base_date_str="2026-10-20", start_hour=8, start_minute=0, default_duration_minutes=20):
+def generate_order_confirmation(funcloc_list, base_date_str="2026-10-20", start_hour=8, start_minute=0, default_duration_minutes=15):
     """
     Menghasilkan list order_confirmation berurutan untuk setiap funcloc
-    sesuai aturan penjadwalan Agent DIKA di OCR-FOTO-P3STE.
+    (Default: 15 menit per aset).
     Contoh:
-    Aset 1: 08:00 - 08:20 (20 menit)
-    Aset 2: 08:21 - 08:41 (20 menit)
+    Aset 1: 08:00 - 08:15 (15 menit)
+    Aset 2: 08:16 - 08:31 (15 menit)
     """
     from datetime import datetime, timedelta
     

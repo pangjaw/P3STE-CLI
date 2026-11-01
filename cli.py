@@ -143,8 +143,8 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
     if not funclocs:
         funclocs = [{"id": f"ASET_{hid}"}]
 
-    # 3. Prompt Aturan Jam (Mengikuti Aturan Agent DIKA di OCR-FOTO-P3STE)
-    print(f" [1] PENGISIAN JAM KERJA (ATURAN AGENT DIKA - OCR-FOTO-P3STE):")
+    # 3. Prompt Aturan Jam (Default: 15 menit per aset)
+    print(f" [1] PENGISIAN JAM KERJA (ORDER CONFIRMATION):")
     print(f"     Tanggal Program WO : {base_date}")
     t_start_inp = input("     Jam Mulai Pengerjaan Pertama [08:00]: ").strip()
     if not t_start_inp:
@@ -154,8 +154,8 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
     except Exception:
         sh, sm = 8, 0
 
-    dur_inp = input("     Estimasi Durasi per Aset (menit) [20]: ").strip()
-    dur = int(dur_inp) if dur_inp.isdigit() else 20
+    dur_inp = input("     Estimasi Durasi per Aset (menit) [15]: ").strip()
+    dur = int(dur_inp) if dur_inp.isdigit() else 15
 
     order_conf = generate_order_confirmation(funclocs, base_date, start_hour=sh, start_minute=sm, default_duration_minutes=dur)
 
