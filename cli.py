@@ -312,6 +312,29 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
         elif sub_pilihan == "0":
             break
 
+def parse_date_query(query_str):
+    """
+    Mengonversi input tanggal fleksibel menjadi format YYYY-MM-DD
+    Mendukung: '2026-10-20', '20-10-2026', '20/10/2026', 'today', '20' (tanggal bulan aktif)
+    """
+    import re
+    from datetime import datetime
+    s = query_str.strip().lower()
+    if not s or s in ["all", "semua", "reset", "batal", "0", "clear", "hapus"]:
+        return None
+    today = datetime.now()
+    if s in ["today", "hari ini"]:
+        return today.strftime("%Y-%m-%d")
+    m = re.match(r"^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$", s)
+    if m:
+        return f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+    m = re.match(r"^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$", s)
+    if m:
+        return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
+    if s.isdigit() and 1 <= int(s) <= 31:
+        return f"{today.year}-{today.month:02d}-{int(s):02d}"
+    return s
+
 def main():
     client = P3SteClient()
     default_photo_dir = r"D:\Dika\Project\OCR-FOTO-P3STE\04_photos_edited"
@@ -397,16 +420,24 @@ def main():
 
             status_code, status_title = status_map[sub_st]
             curr_page = 1
+            filter_date = None
 
             while True:
                 clear_screen()
                 print_banner()
                 print(f" DAFTAR WORK ORDER: {status_title}")
+                if filter_date:
+                    print(f" [FILTER TANGGAL AKTIF]: {filter_date} (Gunakan 'T' lalu 'reset' untuk hapus)")
                 print("-" * 70)
                 print(f" [*] Memuat halaman {curr_page} dari server...")
 
                 try:
-                    res = client.get_daftar_perawatan(page=curr_page, limit=15, status=status_code)
+                    res = client.get_daftar_perawatan(
+                        page=curr_page, 
+                        limit=15, 
+                        status=status_code,
+                        tanggal_program=filter_date
+                    )
                     if res.get("status") == 200:
                         konten = res.get("content", {})
                         data = konten.get("data", [])
@@ -415,7 +446,7 @@ def main():
 
                         print(f" Halaman {curr_page} dari {last_page} (Total: {total} lembar perawatan):\n")
                         if not data:
-                            print(" [i] Tidak ada lembar perawatan pada status ini.")
+                            print(" [i] Tidak ada lembar perawatan pada kriteria ini.")
                         else:
                             for idx, item in enumerate(data, 1):
                                 hid = item.get("checklist_header_id") or item.get("id")
@@ -440,27 +471,57 @@ def main():
 
                         print("-" * 70)
                         print(" NAVIGASI & AKSI CEPAT:")
-                        print(" • Ketik angka [1-15] : Langsung BUKA / ISI FORM CHECKLIST WO tersebut")
-                        print(" • Ketik 'N'           : Halaman berikutnya (Next)")
-                        print(" • Ketik 'P'           : Halaman sebelumnya (Previous)")
-                        print(" • Ketik '0'           : Kembali ke Menu Utama")
+                        print(" • [1-15] : Langsung BUKA / ISI FORM CHECKLIST WO tersebut")
+                        print(f" • [N]    : Halaman Berikutnya (Next)        |  [P] : Halaman Sebelumnya (Prev)")
+                        print(f" • [G]    : Lompat ke Halaman Tertentu (1-{last_page})  |  [L] : Langsung ke Halaman Terakhir ({last_page})")
+                        print(" • [F]    : Kembali ke Halaman Pertama (1)   |  [T] : Filter / Ganti Tanggal Program")
+                        print(" • [0]    : Kembali ke Menu Utama")
                         print("-" * 70)
 
-                        nav = input(" Masukkan aksi / nomor WO: ").strip()
+                        nav = input(" Masukkan pilihan / nomor WO: ").strip()
                         if nav == "0" or not nav:
                             break
                         elif nav.upper() == "N":
                             if curr_page < last_page:
                                 curr_page += 1
                             else:
-                                print(" [i] Ini adalah halaman terakhir.")
+                                print(" [i] Ini sudah halaman terakhir.")
                                 input(" Tekan Enter untuk lanjut...")
                         elif nav.upper() == "P":
                             if curr_page > 1:
                                 curr_page -= 1
                             else:
-                                print(" [i] Ini adalah halaman pertama.")
+                                print(" [i] Ini sudah halaman pertama.")
                                 input(" Tekan Enter untuk lanjut...")
+                        elif nav.upper() == "F":
+                            curr_page = 1
+                        elif nav.upper() == "L":
+                            curr_page = last_page
+                        elif nav.upper().startswith("G"):
+                            target_page = None
+                            if len(nav) > 1 and nav[1:].strip().isdigit():
+                                target_page = int(nav[1:].strip())
+                            else:
+                                page_inp = input(f" Masukkan nomor halaman yang ingin dituju [1 - {last_page}]: ").strip()
+                                if page_inp.isdigit():
+                                    target_page = int(page_inp)
+                            if target_page and 1 <= target_page <= last_page:
+                                curr_page = target_page
+                            else:
+                                print(f" [!] Halaman tidak valid (harus antara 1 s/d {last_page}).")
+                                input(" Tekan Enter untuk lanjut...")
+                        elif nav.upper() == "T":
+                            print("\n FILTER TANGGAL PROGRAM")
+                            print(" (Contoh format: '2026-10-20', '20-10-2026', '20', 'today', atau ketik 'reset' untuk hapus filter)")
+                            t_inp = input(" Masukkan tanggal program: ").strip()
+                            new_date = parse_date_query(t_inp)
+                            filter_date = new_date
+                            curr_page = 1
+                            if filter_date:
+                                print(f" [+] Filter tanggal diterapkan: {filter_date}")
+                            else:
+                                print(" [+] Filter tanggal dinonaktifkan (menampilkan semua tanggal).")
+                            input(" Tekan Enter untuk memuat...")
                         elif nav.isdigit() and 1 <= int(nav) <= len(data):
                             chosen = data[int(nav) - 1]
                             chosen_hid = str(chosen.get("checklist_header_id") or chosen.get("id"))

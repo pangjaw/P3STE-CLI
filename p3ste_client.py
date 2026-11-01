@@ -210,7 +210,7 @@ class P3SteClient:
 
         return []
 
-    def get_daftar_perawatan(self, page=1, limit=15, status=None, category_id=None):
+    def get_daftar_perawatan(self, page=1, limit=15, status=None, category_id=None, tanggal_program=None, start_date=None, end_date=None):
         """
         Endpoint resmi checklist perawatan
         status:
@@ -228,6 +228,12 @@ class P3SteClient:
             params["status"] = status
         if category_id is not None:
             params["category_id"] = category_id
+        if tanggal_program:
+            params["tanggal_program"] = str(tanggal_program)
+        if start_date:
+            params["start_date"] = str(start_date)
+        if end_date:
+            params["end_date"] = str(end_date)
 
         resp = self.session.get(url, params=params, timeout=30)
         return resp.json()
