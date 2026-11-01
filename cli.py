@@ -214,7 +214,7 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
     print(f"\n [3] REKAN PERSONIL TEKNISI (PNC):")
     print("     Daftar Personil Terdaftar di Resor Sintelis:")
     for kidx, (knipp, kname) in enumerate(known_pnc, 1):
-        print(f"     [{kidx}] {knipp} - {kame}")
+        print(f"     [{kidx}] {knipp} - {kname}")
     print("     Tips: Pilih nomor rekan (contoh: 1, 3) atau ketik NIPP manual.")
     pnc_inp = input(f"     Pilih personil [Enter = Hanya Anda ({user_nipp})]: ").strip()
 
