@@ -210,15 +210,25 @@ class P3SteClient:
 
         return []
 
-    def get_daftar_perawatan(self, page=1, limit=15):
+    def get_daftar_perawatan(self, page=1, limit=15, status=None, category_id=None):
         """
         Endpoint resmi checklist perawatan
+        status:
+          1 = NEW (Belum dikerjakan / Baru)
+          4 = PROCESS (Sedang dikerjakan)
+          3 = WAIT KARES (Menunggu verifikasi)
+          5 = DONE (Selesai)
         """
         url = f"{BASE_URL}/checklist"
         params = {
             "page": page,
             "limit": limit
         }
+        if status is not None:
+            params["status"] = status
+        if category_id is not None:
+            params["category_id"] = category_id
+
         resp = self.session.get(url, params=params, timeout=30)
         return resp.json()
 

@@ -111,7 +111,7 @@ def prompt_select_wo(client, prompt_message=" Masukkan nomor WO atau Header ID (
 
     return None, None
 
-def handle_form_checklist_menu(client):
+def handle_form_checklist_menu(client, default_hid=None, default_info=None):
     """
     Submenu lengkap untuk pengelolaan form isian Work Order (Auto-Fill / Excel)
     """
@@ -120,9 +120,13 @@ def handle_form_checklist_menu(client):
     print(" PENGISIAN FORM CHECKLIST WORK ORDER (AUTO-FILL / DARI EXCEL)")
     print("-" * 70)
     
-    hid, wo_info = prompt_select_wo(client)
-    if not hid:
-        return
+    if default_hid:
+        hid = str(default_hid)
+        wo_info = default_info
+    else:
+        hid, wo_info = prompt_select_wo(client)
+        if not hid:
+            return
         
     print(f"\n [*] Mengambil butir pemeriksaan untuk WO #{hid}...")
     res = client.get_content_checklist(hid)
@@ -367,40 +371,109 @@ def main():
                 input("\n Tekan Enter untuk melanjutkan...")
                 continue
                 
-            print(" DAFTAR LEMBAR PERAWATAN AKTIF (TERBARU)")
+            print(" LIHAT DAFTAR WORK ORDER PERAWATAN")
             print("-" * 70)
-            try:
-                res = client.get_daftar_perawatan(page=1, limit=15)
-                if res.get("status") == 200:
-                    konten = res.get("content", {})
-                    data = konten.get("data", [])
-                    total = konten.get("total", len(data))
-                    print(f" Menampilkan 15 lembar perawatan terbaru (Total tersedia: {total}):\n")
-                    for idx, item in enumerate(data, 1):
-                        hid = item.get("checklist_header_id") or item.get("id")
-                        no_wo = item.get("checklist") or "-"
-                        judul = item.get("title") or "Perawatan"
-                        tgl = item.get("tanggal_program") or "-"
-                        status = item.get("status_checklist") or "-"
-                        aset_teks = item.get("short_text") or "-"
-                        if len(aset_teks) > 55:
-                            aset_teks = aset_teks[:52] + "..."
-                        print(f" {idx:2d}. [Header ID: {hid}] {judul}")
-                        print(f"     No. WO : {no_wo} | Tgl: {tgl} | Status: [{status.upper()}]")
-                        print(f"     Aset   : {aset_teks}\n")
+            print(" PILIH STATUS WORK ORDER:")
+            print(" [1] Belum Dikerjakan (Status: NEW - Baru Masuk)")
+            print(" [2] Sedang Dikerjakan (Status: PROCESS - Dalam Pengerjaan)")
+            print(" [3] Menunggu Verifikasi Kares (Status: WAIT KARES)")
+            print(" [4] Sudah Selesai (Status: DONE)")
+            print(" [5] Semua Status (Terbaru)")
+            print(" [0] Kembali ke Menu Utama")
+            print("-" * 70)
+            sub_st = input(" Masukkan pilihan [0-5]: ").strip()
+            if sub_st == "0" or not sub_st:
+                continue
 
-                    # Update cache lokal otomatis
-                    cached = client.load_wo_cache()
-                    for item in data:
-                        h = item.get("checklist_header_id") or item.get("id")
-                        if h:
-                            cached[str(h)] = item
-                    client.save_wo_cache(cached)
-                else:
-                    print(f" [!] Respon Server: {res.get('message', 'Gagal memuat data')}")
-            except Exception as e:
-                print(f" [!] Error koneksi: {e}")
-            input(" Tekan Enter untuk kembali ke menu...")
+            status_map = {
+                "1": (1, "BELUM DIKERJAKAN (STATUS: NEW)"),
+                "2": (4, "SEDANG DIKERJAKAN (STATUS: PROCESS)"),
+                "3": (3, "MENUNGGU VERIFIKASI KARES (STATUS: WAIT KARES)"),
+                "4": (5, "SUDAH SELESAI (STATUS: DONE)"),
+                "5": (None, "SEMUA STATUS WORK ORDER (TERBARU)")
+            }
+            if sub_st not in status_map:
+                continue
+
+            status_code, status_title = status_map[sub_st]
+            curr_page = 1
+
+            while True:
+                clear_screen()
+                print_banner()
+                print(f" DAFTAR WORK ORDER: {status_title}")
+                print("-" * 70)
+                print(f" [*] Memuat halaman {curr_page} dari server...")
+
+                try:
+                    res = client.get_daftar_perawatan(page=curr_page, limit=15, status=status_code)
+                    if res.get("status") == 200:
+                        konten = res.get("content", {})
+                        data = konten.get("data", [])
+                        total = konten.get("total", len(data))
+                        last_page = (total + 14) // 15 if total else 1
+
+                        print(f" Halaman {curr_page} dari {last_page} (Total: {total} lembar perawatan):\n")
+                        if not data:
+                            print(" [i] Tidak ada lembar perawatan pada status ini.")
+                        else:
+                            for idx, item in enumerate(data, 1):
+                                hid = item.get("checklist_header_id") or item.get("id")
+                                no_wo = item.get("checklist") or "-"
+                                judul = item.get("title") or "Perawatan"
+                                tgl = item.get("tanggal_program") or "-"
+                                st_text = item.get("status_checklist") or "-"
+                                aset_teks = item.get("short_text") or "-"
+                                if len(aset_teks) > 55:
+                                    aset_teks = aset_teks[:52] + "..."
+                                print(f" [{idx:2d}] No. WO: {no_wo} (Header ID: {hid})")
+                                print(f"      Judul : {judul} | Tgl: {tgl} | [{st_text.upper()}]")
+                                print(f"      Aset  : {aset_teks}\n")
+
+                            # Update cache lokal otomatis
+                            cached = client.load_wo_cache()
+                            for item in data:
+                                h = item.get("checklist_header_id") or item.get("id")
+                                if h:
+                                    cached[str(h)] = item
+                            client.save_wo_cache(cached)
+
+                        print("-" * 70)
+                        print(" NAVIGASI & AKSI CEPAT:")
+                        print(" • Ketik angka [1-15] : Langsung BUKA / ISI FORM CHECKLIST WO tersebut")
+                        print(" • Ketik 'N'           : Halaman berikutnya (Next)")
+                        print(" • Ketik 'P'           : Halaman sebelumnya (Previous)")
+                        print(" • Ketik '0'           : Kembali ke Menu Utama")
+                        print("-" * 70)
+
+                        nav = input(" Masukkan aksi / nomor WO: ").strip()
+                        if nav == "0" or not nav:
+                            break
+                        elif nav.upper() == "N":
+                            if curr_page < last_page:
+                                curr_page += 1
+                            else:
+                                print(" [i] Ini adalah halaman terakhir.")
+                                input(" Tekan Enter untuk lanjut...")
+                        elif nav.upper() == "P":
+                            if curr_page > 1:
+                                curr_page -= 1
+                            else:
+                                print(" [i] Ini adalah halaman pertama.")
+                                input(" Tekan Enter untuk lanjut...")
+                        elif nav.isdigit() and 1 <= int(nav) <= len(data):
+                            chosen = data[int(nav) - 1]
+                            chosen_hid = str(chosen.get("checklist_header_id") or chosen.get("id"))
+                            handle_form_checklist_menu(client, default_hid=chosen_hid, default_info=chosen)
+                            break
+                    else:
+                        print(f" [!] Respon Server: {res.get('message', 'Gagal memuat data')}")
+                        input(" Tekan Enter untuk kembali ke menu...")
+                        break
+                except Exception as e:
+                    print(f" [!] Error koneksi: {e}")
+                    input(" Tekan Enter untuk kembali ke menu...")
+                    break
 
         elif pilihan == "3":
             clear_screen()
