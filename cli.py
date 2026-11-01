@@ -111,6 +111,165 @@ def prompt_select_wo(client, prompt_message=" Masukkan nomor WO atau Header ID (
 
     return None, None
 
+def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evaluation=None, raw_funclocs=None):
+    """
+    Mengonfigurasi pengisian jam kerja (aturan Agent DIKA di OCR-FOTO-P3STE),
+    pengesahan PPKA (Organik dengan NIPP / Non-Organik dengan Nama & email '-'),
+    personil PNC, serta pilihan Simpan Draft vs Kirim Final ke Kares.
+    """
+    from p3ste_client import generate_order_confirmation
+    from datetime import datetime
+
+    print("\n" + "=" * 70)
+    print(" PENGESAHAN PPKA & PENGATURAN JAM PEKERJAAN (ORDER CONFIRMATION)")
+    print("=" * 70)
+
+    # 1. Base date dari tanggal program WO
+    base_date = "2026-10-20"
+    if wo_info and wo_info.get("tanggal_program"):
+        base_date = wo_info.get("tanggal_program")
+
+    # 2. Extract funclocs
+    funclocs = []
+    if raw_funclocs:
+        funclocs = raw_funclocs
+    else:
+        seen = set()
+        for it in items_to_save:
+            fl = it.get("funcloc")
+            if fl and fl not in seen:
+                seen.add(fl)
+                funclocs.append({"id": fl})
+    if not funclocs:
+        funclocs = [{"id": f"ASET_{hid}"}]
+
+    # 3. Prompt Aturan Jam (Mengikuti Aturan Agent DIKA di OCR-FOTO-P3STE)
+    print(f" [1] PENGISIAN JAM KERJA (ATURAN AGENT DIKA - OCR-FOTO-P3STE):")
+    print(f"     Tanggal Program WO : {base_date}")
+    t_start_inp = input("     Jam Mulai Pengerjaan Pertama [08:00]: ").strip()
+    if not t_start_inp:
+        t_start_inp = "08:00"
+    try:
+        sh, sm = [int(x) for x in t_start_inp.split(":")[:2]]
+    except Exception:
+        sh, sm = 8, 0
+
+    dur_inp = input("     Estimasi Durasi per Aset (menit) [20]: ").strip()
+    dur = int(dur_inp) if dur_inp.isdigit() else 20
+
+    order_conf = generate_order_confirmation(funclocs, base_date, start_hour=sh, start_minute=sm, default_duration_minutes=dur)
+
+    print("\n     Jadwal Jam Kerja Terbentuk:")
+    for oc in order_conf[:5]:
+        print(f"     • [{oc['funcloc']}] {oc['actual_start_date'][11:16]} s/d {oc['actual_end_date'][11:16]} ({oc['waktu_pekerjaan']} mnt)")
+    if len(order_conf) > 5:
+        print(f"     • ... ({len(order_conf) - 5} aset lainnya berurutan)")
+
+    # 4. Prompt PPKA (Organik vs Non-Organik sesuai instruksi user)
+    print("\n [2] PENGESAHAN PETUGAS PPKA:")
+    print("     [1] PPKA Organik (Input NIPP PPKA)")
+    print("     [2] PPKA Non-Organik (Input Nama PPKA, Email otomatis '-')")
+    print("     [3] Lewati (Tanpa data PPKA)")
+    ppka_opt = input("     Pilih jenis PPKA [1/2/3] default [1]: ").strip()
+
+    ppka_data = None
+    if ppka_opt == "2":
+        ppka_name = input("     Masukkan Nama Petugas PPKA: ").strip()
+        if not ppka_name:
+            ppka_name = "PPKA STASIUN"
+        ppka_data = {
+            "type": "non_organic",
+            "name": ppka_name,
+            "email": "-"
+        }
+        print(f"     [+] PPKA Non-Organik diset: {ppka_name} (Email: -)")
+    elif ppka_opt == "3":
+        ppka_data = None
+        print("     [i] Pengesahan PPKA dilewati.")
+    else:
+        ppka_nipp = input("     Masukkan NIPP Petugas PPKA Organik: ").strip()
+        if ppka_nipp:
+            ppka_data = {
+                "type": "organic",
+                "nipp": str(ppka_nipp)
+            }
+            print(f"     [+] PPKA Organik diset: NIPP {ppka_nipp}")
+        else:
+            print("     [i] NIPP kosong, pengesahan PPKA dilewati.")
+
+    # 5. Prompt Personil PNC
+    user_nipp = "72347"
+    if client.user_data:
+        user_nipp = str(client.user_data.get("nipp") or client.user_data.get("username") or "72347")
+    
+    print(f"\n [3] REKAN PERSONIL TEKNISI (PNC):")
+    pnc_inp = input(f"     NIPP Personil (pisahkan koma jika lebih dari 1) [{user_nipp}]: ").strip()
+    if not pnc_inp:
+        pnc_list = [user_nipp]
+    else:
+        pnc_list = [p.strip() for p in pnc_inp.split(",") if p.strip()]
+        if user_nipp not in pnc_list:
+            pnc_list.insert(0, user_nipp)
+
+    # 6. Pilihan Simpan Draft vs Kirim Final
+    print("-" * 70)
+    print(" PILIHAN PENYIMPANAN KE SERVER:")
+    print(" [1] Simpan Sementara sebagai Draft (Status WO: PROCESS)")
+    print(" [2] KIRIM FINAL KE KARES SEKARANG (Status WO: WAIT KARES - Selesai Dikerjakan)")
+    print(" [0] Batal Kirim")
+    print("-" * 70)
+
+    save_opt = input(" Masukkan pilihan [1/2/0] default [1]: ").strip()
+    if save_opt == "0":
+        print(" [i] Pengiriman dibatalkan.")
+        return False
+
+    submit_date = None
+    if save_opt == "2":
+        if order_conf:
+            submit_date = order_conf[-1]["actual_end_date"]
+        else:
+            submit_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        print(f"\n [*] Menyiapkan payload FINALISASI (Submit Date: {submit_date}) ...")
+    else:
+        print(f"\n [*] Menyiapkan payload DRAFT (Status: PROCESS) ...")
+
+    start_time = order_conf[0]["actual_start_date"] if order_conf else None
+
+    if not evaluation:
+        evaluation = {
+            "result": "baik",
+            "change_component": "-",
+            "identification_problem": "-",
+            "plan_problem": "-"
+        }
+
+    try:
+        print(f" [*] Mengirim data ke https://api.kai.id/p3ste/checklist/save ...")
+        res = client.save_checklist(
+            checklist_header_id=hid,
+            checklist_items=items_to_save,
+            start_time=start_time,
+            evaluation=evaluation,
+            order_confirmation=order_conf,
+            ppka=ppka_data,
+            pnc=pnc_list,
+            submit_date=submit_date
+        )
+
+        if res.get("status") == 200:
+            if submit_date:
+                print(f"\n [🏆] SUKSES FINALISASI! Lembar Perawatan WO #{hid} berhasil dikirim ke Kares (Status: WAIT KARES).")
+            else:
+                print(f"\n [+] BERHASIL! {len(items_to_save)} butir checklist tersimpan sebagai Draft di server (Status: PROCESS).")
+            return True
+        else:
+            print(f"\n [!] Gagal menyimpan ke server: {res.get('message')}")
+            return False
+    except Exception as e:
+        print(f"\n [!] Terjadi kesalahan koneksi: {e}")
+        return False
+
 def handle_form_checklist_menu(client, default_hid=None, default_info=None):
     """
     Submenu lengkap untuk pengelolaan form isian Work Order (Auto-Fill / Excel)
@@ -146,12 +305,13 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
     # Ambil info judul WO jika tersedia
     wo_title = (wo_info.get("title") if wo_info else None) or "Pemeriksaan Perawatan"
     wo_no = (wo_info.get("checklist") if wo_info else None) or f"WO #{hid}"
+    raw_funclocs = []
     try:
         det = client.get_checklist_detail(hid)
         if det.get("status") == 200 and det.get("content"):
-            funclocs = det["content"].get("funcloc", [])
-            if funclocs and not wo_info:
-                wo_title = funclocs[0].get("desc", wo_title)
+            raw_funclocs = det["content"].get("funcloc", [])
+            if raw_funclocs and not wo_info:
+                wo_title = raw_funclocs[0].get("desc", wo_title)
     except Exception:
         pass
 
@@ -202,20 +362,11 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
                 input("\n Tekan Enter untuk melanjutkan...")
                 continue
                 
-            konf = input("\n Kirim data isian ini ke server P3-STE KAI sekarang? [Y/N]: ").strip().upper()
+            konf = input("\n Lanjutkan ke pengesahan PPKA, waktu, dan pengiriman ke server? [Y/N]: ").strip().upper()
             if konf == 'Y':
-                print("\n [*] Mengirim payload ke https://api.kai.id/p3ste/checklist/save ...")
-                try:
-                    res_save = client.save_checklist(hid, to_save)
-                    if res_save.get("status") == 200:
-                        print(f" [+] BERHASIL! {len(to_save)} butir checklist berhasil tersimpan di server.")
-                        # Refresh data lokal
-                        refreshed = client.get_content_checklist(hid)
-                        flat_items = checklist_form.flatten_checklist_items(refreshed.get("content", []))
-                    else:
-                        print(f" [!] Gagal menyimpan: {res_save.get('message')}")
-                except Exception as e:
-                    print(f" [!] Terjadi kesalahan koneksi: {e}")
+                if configure_and_send_checklist(client, hid, to_save, wo_info=wo_info, raw_funclocs=raw_funclocs):
+                    refreshed = client.get_content_checklist(hid)
+                    flat_items = checklist_form.flatten_checklist_items(refreshed.get("content", []))
             input("\n Tekan Enter untuk melanjutkan...")
 
         elif sub_pilihan == "2":
@@ -266,17 +417,11 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
                     print(f" • [{it['funcloc']}] ID #{it['id']} -> Hasil: '{it['result']}' ({it.get('item_care', '')[:35]}...)")
                 print("-" * 70)
                 
-                konf = input(f"\n Kirim {len(parsed_items)} butir isian ini ke server P3-STE KAI? [Y/N]: ").strip().upper()
+                konf = input(f"\n Lanjutkan ke pengesahan PPKA, waktu, dan pengiriman ke server? [Y/N]: ").strip().upper()
                 if konf == 'Y':
-                    print("\n [*] Mengirim data ke server KAI...")
-                    res_save = client.save_checklist(hid, parsed_items, evaluation=kegiatan_data)
-                    if res_save.get("status") == 200:
-                        print(f" [+] BERHASIL! {len(parsed_items)} butir tersimpan di server.")
-                        # Refresh data lokal
+                    if configure_and_send_checklist(client, hid, parsed_items, wo_info=wo_info, evaluation=kegiatan_data, raw_funclocs=raw_funclocs):
                         refreshed = client.get_content_checklist(hid)
                         flat_items = checklist_form.flatten_checklist_items(refreshed.get("content", []))
-                    else:
-                        print(f" [!] Gagal: {res_save.get('message')}")
             except Exception as e:
                 print(f" [!] Error saat import Excel: {e}")
             input("\n Tekan Enter untuk melanjutkan...")

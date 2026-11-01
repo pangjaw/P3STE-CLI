@@ -257,10 +257,11 @@ class P3SteClient:
         resp = self.session.get(url, timeout=15)
         return resp.json()
 
-    def save_checklist(self, checklist_header_id, checklist_items, start_time=None, longitude="106.8", latitude="-6.2", evaluation=None):
+    def save_checklist(self, checklist_header_id, checklist_items, start_time=None, 
+                       longitude="106.8", latitude="-6.2", evaluation=None,
+                       order_confirmation=None, ppka=None, pnc=None, submit_date=None):
         """
-        Menyimpan butir isian checklist dan header ke server P3-STE.
-        checklist_items: list of dict {'id': int, 'funcloc': str, 'result': str}
+        Menyimpan butir isian checklist, evaluasi, order confirmation (jam), ppka, pnc, dan submit_date.
         """
         if not start_time:
             from datetime import datetime
@@ -280,6 +281,12 @@ class P3SteClient:
             header_data["identification_problem"] = str(evaluation.get("identification_problem", "-"))
             header_data["plan_problem"] = str(evaluation.get("plan_problem", "-"))
 
+        if ppka:
+            header_data["ppka"] = ppka
+
+        if submit_date:
+            header_data["submit_date"] = str(submit_date)
+
         payload = {
             "checklist_header": header_data,
             "checklist": checklist_items
@@ -291,9 +298,66 @@ class P3SteClient:
             payload["identification_problem"] = header_data.get("identification_problem")
             payload["plan_problem"] = header_data.get("plan_problem")
 
+        if order_confirmation:
+            payload["order_confirmation"] = order_confirmation
+
+        if ppka:
+            payload["ppka"] = ppka
+
+        if pnc:
+            payload["pnc"] = pnc
+
+        if submit_date:
+            payload["submit_date"] = str(submit_date)
+
         resp = self.session.post(f"{BASE_URL}/checklist/save", json=payload, timeout=30)
         return resp.json()
 
     def upload_foto_aset(self, endpoint_url, fields, files):
         resp = self.session.post(endpoint_url, data=fields, files=files, timeout=45)
         return resp.json()
+
+def generate_order_confirmation(funcloc_list, base_date_str="2026-10-20", start_hour=8, start_minute=0, default_duration_minutes=20):
+    """
+    Menghasilkan list order_confirmation berurutan untuk setiap funcloc
+    sesuai aturan penjadwalan Agent DIKA di OCR-FOTO-P3STE.
+    Contoh:
+    Aset 1: 08:00 - 08:20 (20 menit)
+    Aset 2: 08:21 - 08:41 (20 menit)
+    """
+    from datetime import datetime, timedelta
+    
+    try:
+        parts = [int(p) for p in str(base_date_str).replace("/", "-").split("-") if p.isdigit()]
+        if len(parts) == 3:
+            if parts[0] > 1000: # YYYY-MM-DD
+                dt_base = datetime(parts[0], parts[1], parts[2], start_hour, start_minute, 0)
+            else: # DD-MM-YYYY
+                dt_base = datetime(parts[2], parts[1], parts[0], start_hour, start_minute, 0)
+        else:
+            dt_base = datetime.now().replace(hour=start_hour, minute=start_minute, second=0)
+    except Exception:
+        dt_base = datetime.now().replace(hour=start_hour, minute=start_minute, second=0)
+
+    cur_time = dt_base
+    order_conf = []
+    
+    for item in funcloc_list:
+        fl_id = item.get("id") if isinstance(item, dict) else (item.get("funcloc") if isinstance(item, dict) else str(item))
+        if not fl_id:
+            continue
+            
+        t_start = cur_time
+        t_end = t_start + timedelta(minutes=default_duration_minutes)
+        
+        order_conf.append({
+            "funcloc": fl_id,
+            "actual_start_date": t_start.strftime("%Y-%m-%d %H:%M:%S"),
+            "actual_end_date": t_end.strftime("%Y-%m-%d %H:%M:%S"),
+            "waktu_pekerjaan": default_duration_minutes
+        })
+        
+        # Jeda 1 menit ke aset berikutnya
+        cur_time = t_end + timedelta(minutes=1)
+        
+    return order_conf
