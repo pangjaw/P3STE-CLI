@@ -15,7 +15,7 @@ except ImportError:
 def flatten_checklist_items(content_data, funcloc_list=None):
     """
     Mengubah struktur hierarki dari API /checklist/content menjadi daftar datar (flat)
-    yang siap diproses atau diekspor ke tabel.
+    secara rekursif (mendukung sub-level berapapun seperti counter dan grounding).
     """
     flat_items = []
     
@@ -33,36 +33,43 @@ def flatten_checklist_items(content_data, funcloc_list=None):
         default_fl = funcloc_list[0].get("id") or ""
         default_desc = funcloc_list[0].get("desc") or ""
 
-    for parent in content_data:
-        p_id = parent.get("id")
-        p_fl = parent.get("funcloc") or default_fl
-        p_desc = parent.get("desc") or parent.get("item_care") or default_desc
-        
-        children = parent.get("children", [])
-        if children:
-            for ch in children:
-                flat_items.append({
-                    "parent_id": p_id,
-                    "funcloc": ch.get("funcloc") or p_fl,
-                    "asset_desc": ch.get("desc") or p_desc,
-                    "item_id": ch.get("id"),
-                    "item_care": ch.get("item_care") or "",
-                    "reference": ch.get("reference") or "-",
-                    "result_type": ch.get("result_type"), # 'ryt', 'rbt', 'text', or None
-                    "current_result": ch.get("result")
-                })
-        else:
-            flat_items.append({
-                "parent_id": p_id,
-                "funcloc": p_fl,
-                "asset_desc": p_desc,
-                "item_id": p_id,
-                "item_care": parent.get("item_care") or "",
-                "reference": parent.get("reference") or "-",
-                "result_type": parent.get("result_type"),
-                "current_result": parent.get("result")
-            })
+    def recurse_extract(items, current_fl=default_fl, current_desc=default_desc, category="", parent_id=None):
+        for item in items:
+            p_id = item.get("id") or parent_id
+            fl = item.get("funcloc") or current_fl
+            desc = item.get("desc") or current_desc
+            cat = category or item.get("item_care", "")
             
+            sub_children = item.get("children", [])
+            if sub_children:
+                # Tambahkan penanda section jika ini level atas tanpa result_type
+                if not item.get("result_type"):
+                    flat_items.append({
+                        "parent_id": p_id,
+                        "funcloc": fl,
+                        "asset_desc": desc,
+                        "item_id": p_id,
+                        "category": cat,
+                        "item_care": item.get("item_care") or "",
+                        "reference": item.get("reference") or "-",
+                        "result_type": None, # section header
+                        "current_result": None
+                    })
+                recurse_extract(sub_children, current_fl=fl, current_desc=desc, category=cat, parent_id=p_id)
+            else:
+                flat_items.append({
+                    "parent_id": parent_id or p_id,
+                    "funcloc": fl,
+                    "asset_desc": desc,
+                    "item_id": p_id,
+                    "category": cat,
+                    "item_care": item.get("item_care") or "",
+                    "reference": item.get("reference") or "-",
+                    "result_type": item.get("result_type"),
+                    "current_result": item.get("result")
+                })
+
+    recurse_extract(content_data)
     return flat_items
 
 def auto_fill_results(flat_items, fill_text_defaults=False):
