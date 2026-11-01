@@ -270,30 +270,38 @@ def import_from_excel(file_path):
     parsed_items = []
     skipped_empty = 0
     
-    # Cari letak baris header (biasanya baris 4)
-    header_row = 4
+    # Cari letak baris header secara dinamis (baris 1 s/d 10)
+    header_row = None
     col_map = {}
-    for c in range(1, 12):
-        val = str(ws.cell(row=header_row, column=c).value or "").strip().lower()
-        if "id butir" in val:
-            col_map["id"] = c
-        elif "funcloc" in val:
-            col_map["funcloc"] = c
-        elif "hasil pemeriksaan" in val or "input" in val:
-            col_map["result"] = c
-        elif "item pemeriksaan" in val:
-            col_map["care"] = c
+    for r in range(1, 11):
+        temp_map = {}
+        for c in range(1, 15):
+            val = str(ws.cell(row=r, column=c).value or "").strip().lower()
+            if "id butir" in val or "item_id" in val or val == "id":
+                temp_map["id"] = c
+            elif "funcloc" in val:
+                temp_map["funcloc"] = c
+            elif "hasil pemeriksaan" in val or "input" in val or "hasil" in val:
+                temp_map["result"] = c
+            elif "item pemeriksaan" in val or "item_care" in val:
+                temp_map["care"] = c
+        if "id" in temp_map and "result" in temp_map:
+            header_row = r
+            col_map = temp_map
+            break
             
-    if "id" not in col_map or "funcloc" not in col_map or "result" not in col_map:
+    if not header_row or "id" not in col_map or "result" not in col_map:
         raise ValueError("Format file Excel tidak sesuai standar template P3-STE CLI.")
+
+    fl_col = col_map.get("funcloc")
 
     for row in range(header_row + 1, ws.max_row + 1):
         item_id_val = ws.cell(row=row, column=col_map["id"]).value
-        funcloc_val = ws.cell(row=row, column=col_map["funcloc"]).value
+        funcloc_val = ws.cell(row=row, column=fl_col).value if fl_col else ""
         result_val = ws.cell(row=row, column=col_map["result"]).value
         care_val = ws.cell(row=row, column=col_map.get("care", 5)).value or ""
         
-        if not item_id_val or not funcloc_val:
+        if not item_id_val:
             continue
             
         try:
