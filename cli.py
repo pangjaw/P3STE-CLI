@@ -371,7 +371,7 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
 
         elif sub_pilihan == "2":
             default_out = f"WO_{hid}_form_checklist.xlsx"
-            out_name = input(f" Masukkan nama file output [{default_out}]: ").strip()
+            out_name = input(f" Masukkan nama file output [{default_out}]: ").strip().strip('"\'')
             final_out = out_name if out_name else default_out
             abs_out = Path(final_out).resolve()
             
@@ -386,7 +386,7 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
 
         elif sub_pilihan == "3":
             default_in = f"WO_{hid}_form_checklist.xlsx"
-            in_name = input(f" Masukkan path file (.xlsx / .csv) [{default_in}]: ").strip()
+            in_name = input(f" Masukkan path file (.xlsx / .csv) [{default_in}]: ").strip().strip('"\'')
             final_in = in_name if in_name else default_in
             file_path = Path(final_in)
             
@@ -428,7 +428,7 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
 
         elif sub_pilihan == "4":
             default_csv = f"WO_{hid}_form_checklist.csv"
-            csv_name = input(f" Masukkan nama file CSV [{default_csv}]: ").strip()
+            csv_name = input(f" Masukkan nama file CSV [{default_csv}]: ").strip().strip('"\'')
             final_csv = csv_name if csv_name else default_csv
             try:
                 checklist_form.export_to_csv(hid, flat_items, final_csv)
@@ -759,7 +759,7 @@ def main():
 
             print(" BATCH AUTO-UPLOAD 3 FOTO (0%, 50%, 100%) PER ASET")
             print("-" * 70)
-            folder_input = input(f" Masukkan folder foto [{default_photo_dir}]: ").strip()
+            folder_input = input(f" Masukkan folder foto [{default_photo_dir}]: ").strip().strip('"\'')
             target_folder = folder_input if folder_input else default_photo_dir
             
             if not Path(target_folder).exists():
