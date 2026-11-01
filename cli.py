@@ -167,10 +167,10 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
 
     # 4. Prompt PPKA (Organik vs Non-Organik sesuai instruksi user)
     print("\n [2] PENGESAHAN PETUGAS PPKA:")
-    print("     [1] PPKA Organik (Input NIPP PPKA)")
-    print("     [2] PPKA Non-Organik (Input Nama PPKA, Email otomatis '-')")
+    print("     [1] PPKA Organik (Wajib NIPP KAI 5 digit, contoh: 64935)")
+    print("     [2] PPKA Non-Organik (Nama diisi bebas, Email otomatis '-')")
     print("     [3] Lewati (Tanpa data PPKA)")
-    ppka_opt = input("     Pilih jenis PPKA [1/2/3] default [1]: ").strip()
+    ppka_opt = input("     Pilih jenis PPKA [1/2/3] default [3 - Lewati]: ").strip()
 
     ppka_data = None
     if ppka_opt == "2":
@@ -183,11 +183,8 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
             "email": "-"
         }
         print(f"     [+] PPKA Non-Organik diset: {ppka_name} (Email: -)")
-    elif ppka_opt == "3":
-        ppka_data = None
-        print("     [i] Pengesahan PPKA dilewati.")
-    else:
-        ppka_nipp = input("     Masukkan NIPP Petugas PPKA Organik: ").strip()
+    elif ppka_opt == "1":
+        ppka_nipp = input("     Masukkan NIPP Petugas PPKA Organik (contoh: 64935): ").strip()
         if ppka_nipp:
             ppka_data = {
                 "type": "organic",
@@ -196,20 +193,45 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
             print(f"     [+] PPKA Organik diset: NIPP {ppka_nipp}")
         else:
             print("     [i] NIPP kosong, pengesahan PPKA dilewati.")
+    else:
+        print("     [i] Pengesahan PPKA dilewati.")
 
     # 5. Prompt Personil PNC
     user_nipp = "72347"
     if client.user_data:
         user_nipp = str(client.user_data.get("nipp") or client.user_data.get("username") or "72347")
     
+    known_pnc = [
+        (user_nipp, "DIKA ARMANSYAH (Anda)"),
+        ("69810", "IWAN SETIAWAN"),
+        ("49857", "YATIYO"),
+        ("45677", "SUTISNA"),
+        ("75276", "RAIHAN HERPIAN"),
+        ("64455", "FURQON SUSILO WARDOYO"),
+        ("69699", "JUJUN JUNAEDI"),
+    ]
+
     print(f"\n [3] REKAN PERSONIL TEKNISI (PNC):")
-    pnc_inp = input(f"     NIPP Personil (pisahkan koma jika lebih dari 1) [{user_nipp}]: ").strip()
+    print("     Daftar Personil Terdaftar di Resor Sintelis:")
+    for kidx, (knipp, kname) in enumerate(known_pnc, 1):
+        print(f"     [{kidx}] {knipp} - {kame}")
+    print("     Tips: Pilih nomor rekan (contoh: 1, 3) atau ketik NIPP manual.")
+    pnc_inp = input(f"     Pilih personil [Enter = Hanya Anda ({user_nipp})]: ").strip()
+
+    pnc_list = []
     if not pnc_inp:
         pnc_list = [user_nipp]
     else:
-        pnc_list = [p.strip() for p in pnc_inp.split(",") if p.strip()]
+        parts = [p.strip() for p in pnc_inp.split(",") if p.strip()]
+        for p in parts:
+            if p.isdigit() and 1 <= int(p) <= len(known_pnc):
+                pnc_list.append(known_pnc[int(p) - 1][0])
+            else:
+                pnc_list.append(p)
         if user_nipp not in pnc_list:
             pnc_list.insert(0, user_nipp)
+
+    print(f"     [+] Personil yang ditugaskan: {', '.join(pnc_list)}")
 
     # 6. Pilihan Simpan Draft vs Kirim Final
     print("-" * 70)
@@ -264,7 +286,32 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
                 print(f"\n [+] BERHASIL! {len(items_to_save)} butir checklist tersimpan sebagai Draft di server (Status: PROCESS).")
             return True
         else:
-            print(f"\n [!] Gagal menyimpan ke server: {res.get('message')}")
+            msg = str(res.get("message", "Terjadi kesalahan"))
+            print(f"\n [!] Gagal menyimpan ke server: {msg}")
+            if "role_id" in msg or "null" in msg:
+                print(" [!] Penyebab: Salah satu NIPP PNC yang dimasukkan tidak terdaftar di sistem P3-STE KAI!")
+                if len(pnc_list) > 1:
+                    re_try = input(f"\n Kirim ulang otomatis HANYA menggunakan NIPP Anda ({user_nipp})? [Y/n]: ").strip().lower()
+                    if re_try in ["", "y", "ya", "yes"]:
+                        print(f" [*] Mengirim ulang dengan PNC = [{user_nipp}] ...")
+                        retry_res = client.save_checklist(
+                            checklist_header_id=hid,
+                            checklist_items=items_to_save,
+                            start_time=start_time,
+                            evaluation=evaluation,
+                            order_confirmation=order_conf,
+                            ppka=ppka_data,
+                            pnc=[user_nipp],
+                            submit_date=submit_date
+                        )
+                        if retry_res.get("status") == 200:
+                            if submit_date:
+                                print(f"\n [🏆] SUKSES FINALISASI! Terkirim ke Kares (Status: WAIT KARES).")
+                            else:
+                                print(f"\n [+] BERHASIL! Tersimpan sebagai Draft di server (Status: PROCESS).")
+                            return True
+                        else:
+                            print(f" [!] Masih gagal: {retry_res.get('message')}")
             return False
     except Exception as e:
         print(f"\n [!] Terjadi kesalahan koneksi: {e}")
