@@ -41,3 +41,6 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 ~$*.xlsx
+
+# Cache
+wo_cache.json

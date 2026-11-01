@@ -62,6 +62,55 @@ def match_photos_for_asset(funcloc, desc, folder_path):
 
     return res
 
+def prompt_select_wo(client, prompt_message=" Masukkan nomor WO atau Header ID (contoh: 3495 / 3496): "):
+    """
+    Meminta input user berupa nomor WO (e.g. 3495) atau Header ID (e.g. 910530)
+    dan mencocokkannya secara cerdas ke database / cache P3-STE.
+    """
+    query = input(prompt_message).strip()
+    if not query:
+        return None, None
+
+    print(f"\n [*] Mencari Work Order '{query}'...")
+    matches = client.search_wo(query)
+
+    if not matches:
+        print(f" [!] Lembar perawatan dengan nomor/kata kunci '{query}' tidak ditemukan.")
+        input("\n Tekan Enter untuk melanjutkan...")
+        return None, None
+
+    if len(matches) == 1:
+        m = matches[0]
+        hid = str(m.get("checklist_header_id"))
+        wo_no = m.get("checklist") or f"WO #{hid}"
+        title = m.get("title") or "Pemeriksaan Perawatan"
+        status = m.get("status_checklist") or "process"
+        print(f" [+] Ditemukan WO: {wo_no} -> Header ID: {hid}")
+        print(f"     Judul : {title} | Status: [{status.upper()}]")
+        return hid, m
+
+    # Jika lebih dari 1 match
+    print(f"\n [?] Ditemukan {len(matches)} Work Order yang cocok dengan '{query}':")
+    print("-" * 70)
+    limit_show = min(len(matches), 15)
+    for idx, m in enumerate(matches[:limit_show], 1):
+        m_hid = m.get("checklist_header_id")
+        m_wo = m.get("checklist") or "-"
+        m_title = m.get("title") or "-"
+        m_status = m.get("status_checklist") or "-"
+        print(f" [{idx:2d}] No. WO: {m_wo}")
+        print(f"      Judul : {m_title} | Header ID: {m_hid} | [{m_status.upper()}]")
+    print(" [ 0] Batal")
+    print("-" * 70)
+
+    pilih = input(f" Pilih nomor [1-{limit_show}] atau 0 untuk batal: ").strip()
+    if pilih.isdigit() and 1 <= int(pilih) <= limit_show:
+        chosen = matches[int(pilih) - 1]
+        hid = str(chosen.get("checklist_header_id"))
+        return hid, chosen
+
+    return None, None
+
 def handle_form_checklist_menu(client):
     """
     Submenu lengkap untuk pengelolaan form isian Work Order (Auto-Fill / Excel)
@@ -71,7 +120,7 @@ def handle_form_checklist_menu(client):
     print(" PENGISIAN FORM CHECKLIST WORK ORDER (AUTO-FILL / DARI EXCEL)")
     print("-" * 70)
     
-    hid = input(" Masukkan checklist_header_id WO (contoh: 923960): ").strip()
+    hid, wo_info = prompt_select_wo(client)
     if not hid:
         return
         
@@ -91,12 +140,13 @@ def handle_form_checklist_menu(client):
         return
 
     # Ambil info judul WO jika tersedia
-    wo_title = "Pemeriksaan Perawatan"
+    wo_title = (wo_info.get("title") if wo_info else None) or "Pemeriksaan Perawatan"
+    wo_no = (wo_info.get("checklist") if wo_info else None) or f"WO #{hid}"
     try:
         det = client.get_checklist_detail(hid)
         if det.get("status") == 200 and det.get("content"):
             funclocs = det["content"].get("funcloc", [])
-            if funclocs:
+            if funclocs and not wo_info:
                 wo_title = funclocs[0].get("desc", wo_title)
     except Exception:
         pass
@@ -104,7 +154,8 @@ def handle_form_checklist_menu(client):
     while True:
         clear_screen()
         print_banner()
-        print(f" FORM CHECKLIST WORK ORDER #{hid} ({wo_title})")
+        print(f" FORM CHECKLIST WORK ORDER: {wo_no} (Header ID: {hid})")
+        print(f" Judul : {wo_title}")
         print("-" * 70)
         
         # Statistik Keterisian
@@ -337,6 +388,14 @@ def main():
                         print(f" {idx:2d}. [Header ID: {hid}] {judul}")
                         print(f"     No. WO : {no_wo} | Tgl: {tgl} | Status: [{status.upper()}]")
                         print(f"     Aset   : {aset_teks}\n")
+
+                    # Update cache lokal otomatis
+                    cached = client.load_wo_cache()
+                    for item in data:
+                        h = item.get("checklist_header_id") or item.get("id")
+                        if h:
+                            cached[str(h)] = item
+                    client.save_wo_cache(cached)
                 else:
                     print(f" [!] Respon Server: {res.get('message', 'Gagal memuat data')}")
             except Exception as e:
@@ -351,7 +410,9 @@ def main():
                 input("\n Tekan Enter untuk melanjutkan...")
                 continue
 
-            hid = input(" Masukkan checklist_header_id (contoh: 923960 / dari menu 2): ").strip()
+            print(" LIHAT RINCIAN BUTIR PEMERIKSAAN WORK ORDER")
+            print("-" * 70)
+            hid, wo_info = prompt_select_wo(client)
             if not hid:
                 continue
                 
@@ -398,10 +459,8 @@ def main():
                 input("\n Tekan Enter untuk melanjutkan...")
                 continue
 
-            hid = input(" Masukkan checklist_header_id lembar perawatan: ").strip()
+            hid, wo_info = prompt_select_wo(client)
             if not hid:
-                print(" [!] Header ID harus diisi.")
-                input("\n Tekan Enter untuk melanjutkan...")
                 continue
 
             print(f"\n Memuat daftar aset dari Header ID #{hid}...")

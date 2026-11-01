@@ -9,6 +9,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 BASE_URL = "https://api.kai.id/p3ste"
 SESSION_FILE = Path(__file__).parent / "session.json"
+WO_CACHE_FILE = Path(__file__).parent / "wo_cache.json"
 
 class P3SteClient:
     def __init__(self):
@@ -84,6 +85,131 @@ class P3SteClient:
         except Exception:
             return False
 
+    def load_wo_cache(self):
+        """
+        Memuat mapping cache Work Order dari wo_cache.json
+        """
+        if WO_CACHE_FILE.exists():
+            try:
+                with open(WO_CACHE_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    items = data.get("items", [])
+                    return {str(it.get("checklist_header_id")): it for it in items if it.get("checklist_header_id")}
+            except Exception:
+                pass
+        return {}
+
+    def save_wo_cache(self, items_dict):
+        """
+        Menyimpan daftar Work Order ke wo_cache.json
+        """
+        try:
+            with open(WO_CACHE_FILE, "w", encoding="utf-8") as f:
+                json.dump({"items": list(items_dict.values())}, f, indent=2)
+        except Exception:
+            pass
+
+    def sync_wo_cache(self, max_pages=5, limit=25):
+        """
+        Mengambil beberapa halaman daftar perawatan dari server KAI dan memperbarui cache lokal
+        """
+        cached = self.load_wo_cache()
+        for page in range(1, max_pages + 1):
+            try:
+                resp = self.get_daftar_perawatan(page=page, limit=limit)
+                data = resp.get("content", {}).get("data", [])
+                if not data:
+                    break
+                for d in data:
+                    hid = d.get("checklist_header_id")
+                    if hid:
+                        s_hid = str(hid)
+                        cached[s_hid] = {
+                            "checklist_header_id": hid,
+                            "checklist": d.get("checklist") or "",
+                            "title": d.get("title") or "",
+                            "tanggal_program": d.get("tanggal_program") or "",
+                            "status_checklist": d.get("status_checklist") or "",
+                            "short_text": d.get("short_text") or ""
+                        }
+            except Exception:
+                break
+        self.save_wo_cache(cached)
+        return len(cached)
+
+    def search_wo(self, query, auto_sync=True):
+        """
+        Mencari lembar perawatan berdasarkan query:
+        - Angka nomor WO (misal: '3495', '3496', '3457')
+        - String nomor WO lengkap (misal: '3495/KP.401/X/D.1/OSV/2026')
+        - Header ID (misal: '910530', '910533')
+        - Kata kunci judul perawatan / aset
+        """
+        q = str(query).strip().lower()
+        if not q:
+            return []
+
+        if q.startswith("wo "):
+            q = q[3:].strip()
+        elif q.startswith("#"):
+            q = q[1:].strip()
+
+        cached = self.load_wo_cache()
+
+        def do_match(items):
+            matches = []
+            for it in items.values():
+                hid = str(it.get("checklist_header_id") or "").lower()
+                chk = str(it.get("checklist") or "").lower()
+                ttl = str(it.get("title") or "").lower()
+                stxt = str(it.get("short_text") or "").lower()
+
+                # 1. Exact match on Header ID
+                if q == hid:
+                    return [it]
+                # 2. Match on WO number prefix (e.g. '3495' matches '3495/...')
+                if chk.startswith(q + "/") or chk.startswith(q):
+                    matches.append(it)
+                # 3. Substring match
+                elif q in chk or q in hid:
+                    matches.append(it)
+                elif not q.isdigit() and (q in ttl or q in stxt):
+                    matches.append(it)
+            return matches
+
+        res = do_match(cached)
+        if res:
+            return res
+
+        # Jika belum ada di cache lokal, sinkronkan dari server lalu cari ulang
+        if auto_sync:
+            self.sync_wo_cache(max_pages=8, limit=25)
+            cached = self.load_wo_cache()
+            res = do_match(cached)
+            if res:
+                return res
+
+        # Jika query adalah 6+ digit angka (kemungkinan direct checklist_header_id)
+        if q.isdigit() and len(q) >= 6:
+            try:
+                detail = self.get_checklist_detail(int(q))
+                if detail.get("status") == 200 and detail.get("content"):
+                    item = {
+                        "checklist_header_id": int(q),
+                        "checklist": f"WO #{q}",
+                        "title": "Pemeriksaan Perawatan",
+                        "tanggal_program": "-",
+                        "status_checklist": "process",
+                        "short_text": "-"
+                    }
+                    cached[q] = item
+                    self.save_wo_cache(cached)
+                    return [item]
+            except Exception:
+                pass
+
+        return []
+
     def get_daftar_perawatan(self, page=1, limit=15):
         """
         Endpoint resmi checklist perawatan
@@ -93,7 +219,7 @@ class P3SteClient:
             "page": page,
             "limit": limit
         }
-        resp = self.session.get(url, params=params, timeout=15)
+        resp = self.session.get(url, params=params, timeout=30)
         return resp.json()
 
     def get_content_checklist(self, checklist_header_id):
