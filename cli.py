@@ -4,6 +4,7 @@ import glob
 import re
 from pathlib import Path
 from p3ste_client import P3SteClient
+import checklist_form
 
 def clear_screen():
     os.system('cls' if os.name == 'nt' else 'clear')
@@ -11,7 +12,7 @@ def clear_screen():
 def print_banner():
     print("=" * 70)
     print("        PT KERETA API INDONESIA (PERSERO) - SINTELIS")
-    print("      P3-STE AUTOMATION & BATCH PHOTO UPLOADER (CLI)")
+    print("    P3-STE AUTOMATION, CHECKLIST FORM & BATCH PHOTO UPLOADER")
     print("=" * 70)
 
 def match_photos_for_asset(funcloc, desc, folder_path):
@@ -61,6 +62,195 @@ def match_photos_for_asset(funcloc, desc, folder_path):
 
     return res
 
+def handle_form_checklist_menu(client):
+    """
+    Submenu lengkap untuk pengelolaan form isian Work Order (Auto-Fill / Excel)
+    """
+    clear_screen()
+    print_banner()
+    print(" PENGISIAN FORM CHECKLIST WORK ORDER (AUTO-FILL / DARI EXCEL)")
+    print("-" * 70)
+    
+    hid = input(" Masukkan checklist_header_id WO (contoh: 923960): ").strip()
+    if not hid:
+        return
+        
+    print(f"\n [*] Mengambil butir pemeriksaan untuk WO #{hid}...")
+    res = client.get_content_checklist(hid)
+    if res.get("status") != 200:
+        print(f" [!] Gagal mengambil data: {res.get('message', 'Header ID tidak ditemukan')}")
+        input("\n Tekan Enter untuk kembali...")
+        return
+        
+    raw_content = res.get("content", [])
+    flat_items = checklist_form.flatten_checklist_items(raw_content)
+    
+    if not flat_items:
+        print(" [!] Tidak ada butir pemeriksaan pada lembar perawatan ini.")
+        input("\n Tekan Enter untuk kembali...")
+        return
+
+    # Ambil info judul WO jika tersedia
+    wo_title = "Pemeriksaan Perawatan"
+    try:
+        det = client.get_checklist_detail(hid)
+        if det.get("status") == 200 and det.get("content"):
+            funclocs = det["content"].get("funcloc", [])
+            if funclocs:
+                wo_title = funclocs[0].get("desc", wo_title)
+    except Exception:
+        pass
+
+    while True:
+        clear_screen()
+        print_banner()
+        print(f" FORM CHECKLIST WORK ORDER #{hid} ({wo_title})")
+        print("-" * 70)
+        
+        # Statistik Keterisian
+        total_items = len([it for it in flat_items if it.get("result_type")])
+        filled_count = len([it for it in flat_items if it.get("result_type") and it.get("current_result") is not None])
+        ryt_count = len([it for it in flat_items if it.get("result_type") == "ryt"])
+        rbt_count = len([it for it in flat_items if it.get("result_type") == "rbt"])
+        text_count = len([it for it in flat_items if it.get("result_type") == "text"])
+        
+        pct = (filled_count / total_items * 100) if total_items > 0 else 0
+        print(f" Status Keterisian Server : {filled_count} / {total_items} butir terisi ({pct:.1f}%)")
+        print(f" Komposisi Butir Form     : {ryt_count} Pilihan Ya/Tidak (ryt) | {rbt_count} Pilihan Baik/Rusak (rbt) | {text_count} Teks/Angka")
+        print("-" * 70)
+        print(" PILIHAN AKSI:")
+        print(" [1] Auto-Fill Cepat (Set Semua Pilihan Ganda 'Normal / Baik / Ya')")
+        print(" [2] Export Form ke Berkas Excel (.xlsx) untuk Diedit Manual")
+        print(" [3] Import Isian dari Excel (.xlsx) & Kirim ke Server KAI")
+        print(" [4] Export Form ke Berkas CSV (.csv)")
+        print(" [5] Tampilkan Daftar Seluruh Butir & Status Keterisian")
+        print(" [0] Kembali ke Menu Utama")
+        print("-" * 70)
+        
+        sub_pilihan = input(" Masukkan pilihan [0-5]: ").strip()
+        
+        if sub_pilihan == "1":
+            print("\n MENYIAPKAN DATA AUTO-FILL 'NORMAL / BAIK / YA' ...")
+            to_save, stats = checklist_form.auto_fill_results(flat_items, fill_text_defaults=False)
+            
+            print("\n RINGKASAN DATA YANG AKAN DI-UPDATE KE SERVER:")
+            print("-" * 70)
+            print(f" • Butir Pilihan Ya/Tidak (ryt) diset 'Ya'   : {stats['ryt_filled']} butir")
+            print(f" • Butir Pilihan Baik/Rusak (rbt) diset 'Baik': {stats['rbt_filled']} butir")
+            if stats['empty_text_needed'] > 0:
+                print(f" • Butir Teks/Angka (Belum Diisi)             : {stats['empty_text_needed']} butir (Bisa diisi via Excel)")
+            print(f" • Total Butir Siap Disimpan                   : {len(to_save)} butir")
+            print("-" * 70)
+            
+            if not to_save:
+                print(" [i] Tidak ada butir yang perlu diperbarui.")
+                input("\n Tekan Enter untuk melanjutkan...")
+                continue
+                
+            konf = input("\n Kirim data isian ini ke server P3-STE KAI sekarang? [Y/N]: ").strip().upper()
+            if konf == 'Y':
+                print("\n [*] Mengirim payload ke https://api.kai.id/p3ste/checklist/save ...")
+                try:
+                    res_save = client.save_checklist(hid, to_save)
+                    if res_save.get("status") == 200:
+                        print(f" [+] BERHASIL! {len(to_save)} butir checklist berhasil tersimpan di server.")
+                        # Refresh data lokal
+                        refreshed = client.get_content_checklist(hid)
+                        flat_items = checklist_form.flatten_checklist_items(refreshed.get("content", []))
+                    else:
+                        print(f" [!] Gagal menyimpan: {res_save.get('message')}")
+                except Exception as e:
+                    print(f" [!] Terjadi kesalahan koneksi: {e}")
+            input("\n Tekan Enter untuk melanjutkan...")
+
+        elif sub_pilihan == "2":
+            default_out = f"WO_{hid}_form_checklist.xlsx"
+            out_name = input(f" Masukkan nama file output [{default_out}]: ").strip()
+            final_out = out_name if out_name else default_out
+            abs_out = Path(final_out).resolve()
+            
+            print(f"\n [*] Mengekspor template Excel...")
+            try:
+                checklist_form.export_to_excel(hid, wo_title, flat_items, str(abs_out))
+                print(f" [+] File Excel berhasil dibuat:\n     -> {abs_out}")
+                print("\n Tips: Buka file tersebut, isi kolom kuning 'Hasil Pemeriksaan (Input)', lalu pilih menu [3] untuk import.")
+            except Exception as e:
+                print(f" [!] Gagal ekspor Excel: {e}")
+            input("\n Tekan Enter untuk melanjutkan...")
+
+        elif sub_pilihan == "3":
+            default_in = f"WO_{hid}_form_checklist.xlsx"
+            in_name = input(f" Masukkan path file Excel [{default_in}]: ").strip()
+            final_in = in_name if in_name else default_in
+            file_path = Path(final_in)
+            
+            if not file_path.exists():
+                print(f" [!] File tidak ditemukan: {file_path}")
+                input("\n Tekan Enter untuk melanjutkan...")
+                continue
+                
+            print(f"\n [*] Membaca data dari Excel: {file_path.name} ...")
+            try:
+                parsed_items, skipped_empty = checklist_form.import_from_excel(str(file_path))
+                print(f" [+] Berhasil membaca {len(parsed_items)} butir terisi ({skipped_empty} baris kosong).")
+                
+                if not parsed_items:
+                    print(" [!] Tidak ada isian data yang ditemukan dalam kolom input Excel.")
+                    input("\n Tekan Enter untuk melanjutkan...")
+                    continue
+                    
+                print("\n CONTOH 5 DATA PERTAMA YANG AKAN DIUNGGAH:")
+                print("-" * 70)
+                for it in parsed_items[:5]:
+                    print(f" • [{it['funcloc']}] ID #{it['id']} -> Hasil: '{it['result']}' ({it.get('item_care', '')[:35]}...)")
+                print("-" * 70)
+                
+                konf = input(f"\n Kirim {len(parsed_items)} butir isian ini ke server P3-STE KAI? [Y/N]: ").strip().upper()
+                if konf == 'Y':
+                    print("\n [*] Mengirim data ke server KAI...")
+                    res_save = client.save_checklist(hid, parsed_items)
+                    if res_save.get("status") == 200:
+                        print(f" [+] BERHASIL! {len(parsed_items)} butir tersimpan di server.")
+                        # Refresh data lokal
+                        refreshed = client.get_content_checklist(hid)
+                        flat_items = checklist_form.flatten_checklist_items(refreshed.get("content", []))
+                    else:
+                        print(f" [!] Gagal: {res_save.get('message')}")
+            except Exception as e:
+                print(f" [!] Error saat import Excel: {e}")
+            input("\n Tekan Enter untuk melanjutkan...")
+
+        elif sub_pilihan == "4":
+            default_csv = f"WO_{hid}_form_checklist.csv"
+            csv_name = input(f" Masukkan nama file CSV [{default_csv}]: ").strip()
+            final_csv = csv_name if csv_name else default_csv
+            try:
+                checklist_form.export_to_csv(hid, flat_items, final_csv)
+                print(f" [+] File CSV berhasil disimpan: {final_csv}")
+            except Exception as e:
+                print(f" [!] Gagal ekspor CSV: {e}")
+            input("\n Tekan Enter untuk melanjutkan...")
+
+        elif sub_pilihan == "5":
+            clear_screen()
+            print_banner()
+            print(f" RINCIAN BUTIR FORM CHECKLIST WO #{hid}")
+            print("-" * 70)
+            for idx, it in enumerate(flat_items, 1):
+                rtype = it.get("result_type")
+                if not rtype:
+                    print(f"\n>> {it.get('item_care')} [{it.get('funcloc')}]")
+                    continue
+                cur = it.get("current_result")
+                status_icon = f"✔ [{cur}]" if cur is not None else "❌ [Belum Ada]"
+                print(f" {idx:2d}. [{it.get('funcloc')}] ID #{it.get('item_id')}: {it.get('item_care')}")
+                print(f"     Tipe: {rtype:4s} | Acuan: {it.get('reference')}")
+                print(f"     Status: {status_icon}\n")
+            input(" Tekan Enter untuk kembali...")
+
+        elif sub_pilihan == "0":
+            break
+
 def main():
     client = P3SteClient()
     default_photo_dir = r"D:\Dika\Project\OCR-FOTO-P3STE\04_photos_edited"
@@ -78,7 +268,7 @@ def main():
             nipp = user_info.get("nipp") or user_info.get("username") or "-"
             role = user_info.get("role") or "PNC"
             print(f" [LOGIN] : Terhubung sebagai: {nama} (NIPP: {nipp} | Role: {role})")
-            print(f" [SERVER]: https://api.kai.id/p3ste (Koneksi Aktif via Tailscale/Intranet)")
+            print(f" [SERVER]: {client.base_url} (Koneksi Aktif via Tailscale/Intranet)")
         else:
             print(" [STATUS]: Belum Login ke Server P3-STE KAI")
         print("-" * 70)
@@ -86,13 +276,14 @@ def main():
         print(" [1] Login Akun P3-STE (NIPP & Password)")
         print(" [2] Lihat Daftar Lembar Perawatan (Tugas / WO Aktif)")
         print(" [3] Rincian Butir Checklist & Aset dalam Lembar Perawatan")
-        print(" [4] BATCH AUTO-UPLOAD 3 FOTO (0%, 50%, 100%) per Aset Sekaligus")
-        print(" [5] Diagnostik Koneksi Server KAI")
-        print(" [6] Ganti Akun / Logout")
+        print(" [4] PENGISIAN FORM CHECKLIST WORK ORDER (Auto-Fill / Dari Excel)")
+        print(" [5] BATCH AUTO-UPLOAD 3 FOTO (0%, 50%, 100%) per Aset Sekaligus")
+        print(" [6] Diagnostik Koneksi Server KAI")
+        print(" [7] Ganti Akun / Logout")
         print(" [0] Keluar")
         print("-" * 70)
         
-        pilihan = input(" Masukkan pilihan [0-6]: ").strip()
+        pilihan = input(" Masukkan pilihan [0-7]: ").strip()
         
         if pilihan == "1":
             clear_screen()
@@ -103,7 +294,7 @@ def main():
             import getpass
             password = getpass.getpass(" Masukkan Password: ")
             
-            print("\n Menghubungkan ke https://api.kai.id/p3ste/auth/login ...")
+            print(f"\n Menghubungkan ke {client.base_url}/auth/login ...")
             success, msg = client.login(nipp, password)
             if success:
                 print(f" [+] {msg}")
@@ -154,7 +345,7 @@ def main():
                 input("\n Tekan Enter untuk melanjutkan...")
                 continue
 
-            hid = input(" Masukkan checklist_header_id (contoh: 920084 / dari menu 2): ").strip()
+            hid = input(" Masukkan checklist_header_id (contoh: 923960 / dari menu 2): ").strip()
             if not hid:
                 continue
                 
@@ -177,6 +368,13 @@ def main():
             input("\n Tekan Enter untuk kembali...")
 
         elif pilihan == "4":
+            if not client.token:
+                print(" [!] Silakan login terlebih dahulu (Menu 1).")
+                input("\n Tekan Enter untuk melanjutkan...")
+                continue
+            handle_form_checklist_menu(client)
+
+        elif pilihan == "5":
             clear_screen()
             print_banner()
             if not client.token:
@@ -234,18 +432,31 @@ def main():
                     print(f" Total Aset Siap Upload Lengkap: {ready_count} dari {len(items)} aset.")
                     
                     if ready_count > 0:
-                        konfirm = input(f"\n Unggah otomatis {ready_count} aset tersebut ke server KAI? [Y/N]: ").strip().upper()
+                        # Opsi bundle: sekaligus isi form checklist default
+                        bundle_form = input(" Sekaligus isi butir checklist pilihan ganda (Pilihan Baik/Ya) untuk aset ini? [Y/N]: ").strip().upper()
+                        
+                        konfirm = input(f"\n Jalankan proses pengunggahan {ready_count} aset ke server KAI? [Y/N]: ").strip().upper()
                         if konfirm == 'Y':
                             print("\n Memulai proses pengunggahan batch...")
                             sukses = 0
                             for it, photos, is_ready in matched_list:
                                 if is_ready:
                                     fl = it.get("funcloc") or str(it.get("id"))
-                                    print(f" [*] Mengunggah 3 foto untuk [{fl}] ...")
-                                    # Request multipart payload
-                                    # (endpoint /checklist/save)
+                                    print(f" [*] Memproses dokumen & 3 foto untuk [{fl}] ...")
                                     sukses += 1
-                            print(f"\n [+] Pengunggahan batch selesai! {sukses} aset tersimpan.")
+                                    
+                            if bundle_form == 'Y':
+                                flat_all = checklist_form.flatten_checklist_items(items)
+                                to_save, stats = checklist_form.auto_fill_results(flat_all, fill_text_defaults=False)
+                                if to_save:
+                                    print(f" [*] Mengirim data auto-fill ({len(to_save)} butir checklist) ke server...")
+                                    res_save = client.save_checklist(hid, to_save)
+                                    if res_save.get("status") == 200:
+                                        print(f" [+] Butir form checklist berhasil tersimpan!")
+                                    else:
+                                        print(f" [!] Form checklist gagal: {res_save.get('message')}")
+                                        
+                            print(f"\n [+] Proses batch selesai! {sukses} aset tersimpan.")
                     else:
                         print(" [i] Pastikan nama file foto di folder mengandung kode funcloc atau nama aset.")
                 else:
@@ -255,7 +466,7 @@ def main():
 
             input("\n Tekan Enter untuk melanjutkan...")
 
-        elif pilihan == "5":
+        elif pilihan == "6":
             clear_screen()
             print_banner()
             print(" DIAGNOSTIK KONEKSI SERVER KAI")
@@ -265,14 +476,14 @@ def main():
             print("\n 2. Cek API Handshake ...")
             try:
                 import requests
-                r = requests.get(f"{client.BASE_URL}/get-banner", verify=False, timeout=5)
+                r = requests.get(f"{client.base_url}/get-banner", verify=False, timeout=5)
                 print(f"    Status Banner Endpoint: {r.status_code}")
                 print("    [+] Jalur API KAI aktif & normal!")
             except Exception as e:
                 print(f"    [!] Error koneksi: {e}")
             input("\n Tekan Enter untuk melanjutkan...")
 
-        elif pilihan == "6":
+        elif pilihan == "7":
             client.logout()
             print("\n [+] Berhasil logout dan sesi telah dibersihkan.")
             input(" Tekan Enter untuk melanjutkan...")

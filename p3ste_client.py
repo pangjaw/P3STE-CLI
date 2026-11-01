@@ -12,6 +12,7 @@ SESSION_FILE = Path(__file__).parent / "session.json"
 
 class P3SteClient:
     def __init__(self):
+        self.base_url = BASE_URL
         self.session = requests.Session()
         self.session.verify = False
         self.token = None
@@ -104,6 +105,35 @@ class P3SteClient:
             "checklist_header_id": checklist_header_id
         }
         resp = self.session.get(url, params=params, timeout=15)
+        return resp.json()
+
+    def get_checklist_detail(self, checklist_header_id):
+        """
+        Mengambil metadata detail lembar checklist (petugas pnc, foto, evaluasi, waktu)
+        """
+        url = f"{BASE_URL}/checklist/detail/{checklist_header_id}"
+        resp = self.session.get(url, timeout=15)
+        return resp.json()
+
+    def save_checklist(self, checklist_header_id, checklist_items, start_time=None, longitude="106.8", latitude="-6.2"):
+        """
+        Menyimpan butir isian checklist dan header ke server P3-STE.
+        checklist_items: list of dict {'id': int, 'funcloc': str, 'result': str}
+        """
+        if not start_time:
+            from datetime import datetime
+            start_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        payload = {
+            "checklist_header": {
+                "id": int(checklist_header_id),
+                "start": str(start_time),
+                "longitude": str(longitude),
+                "latitude": str(latitude)
+            },
+            "checklist": checklist_items
+        }
+        resp = self.session.post(f"{BASE_URL}/checklist/save", json=payload, timeout=30)
         return resp.json()
 
     def upload_foto_aset(self, endpoint_url, fields, files):

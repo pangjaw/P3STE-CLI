@@ -1,0 +1,345 @@
+import os
+import csv
+from pathlib import Path
+from datetime import datetime
+
+try:
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.datavalidation import DataValidation
+    HAS_OPENPYXL = True
+except ImportError:
+    HAS_OPENPYXL = False
+
+def flatten_checklist_items(content_data):
+    """
+    Mengubah struktur hierarki dari API /checklist/content menjadi daftar datar (flat)
+    yang siap diproses atau diekspor ke tabel.
+    """
+    flat_items = []
+    
+    if not isinstance(content_data, list):
+        return flat_items
+
+    for parent in content_data:
+        p_id = parent.get("id")
+        p_fl = parent.get("funcloc") or ""
+        p_desc = parent.get("desc") or parent.get("item_care") or ""
+        
+        children = parent.get("children", [])
+        if children:
+            for ch in children:
+                flat_items.append({
+                    "parent_id": p_id,
+                    "funcloc": ch.get("funcloc") or p_fl,
+                    "asset_desc": ch.get("desc") or p_desc,
+                    "item_id": ch.get("id"),
+                    "item_care": ch.get("item_care") or "",
+                    "reference": ch.get("reference") or "-",
+                    "result_type": ch.get("result_type"), # 'ryt', 'rbt', 'text', or None
+                    "current_result": ch.get("result")
+                })
+        else:
+            # Butir mandiri tanpa children
+            flat_items.append({
+                "parent_id": p_id,
+                "funcloc": p_fl,
+                "asset_desc": p_desc,
+                "item_id": p_id,
+                "item_care": parent.get("item_care") or "",
+                "reference": parent.get("reference") or "-",
+                "result_type": parent.get("result_type"),
+                "current_result": parent.get("result")
+            })
+            
+    return flat_items
+
+def auto_fill_results(flat_items, fill_text_defaults=False):
+    """
+    Mengisi otomatis butir pilihan ganda:
+    - 'ryt' -> 'Ya'
+    - 'rbt' -> 'Baik'
+    - 'text' -> Diisi acuan jika fill_text_defaults=True, atau dipertahankan.
+    """
+    result_list = []
+    stats = {
+        "total": len(flat_items),
+        "ryt_filled": 0,
+        "rbt_filled": 0,
+        "text_filled": 0,
+        "skipped_header": 0,
+        "empty_text_needed": 0
+    }
+    
+    for item in flat_items:
+        rtype = item.get("result_type")
+        item_id = item.get("item_id")
+        funcloc = item.get("funcloc")
+        curr = item.get("current_result")
+        ref = item.get("reference") or ""
+        
+        if not rtype:
+            # Header section / no input needed
+            stats["skipped_header"] += 1
+            continue
+            
+        chosen_val = curr
+        if rtype == "ryt":
+            chosen_val = "Ya"
+            stats["ryt_filled"] += 1
+        elif rtype == "rbt":
+            chosen_val = "Baik"
+            stats["rbt_filled"] += 1
+        elif rtype == "text":
+            if curr:
+                chosen_val = curr
+            elif fill_text_defaults:
+                # Jika diminta auto-fill teks, gunakan acuan jika ada atau 'Baik'
+                if ref and ref != "-" and len(ref) < 30:
+                    chosen_val = ref
+                else:
+                    chosen_val = "Baik"
+                stats["text_filled"] += 1
+            else:
+                stats["empty_text_needed"] += 1
+                chosen_val = None
+                
+        if chosen_val is not None:
+            result_list.append({
+                "id": item_id,
+                "funcloc": funcloc,
+                "result": str(chosen_val),
+                "item_care": item.get("item_care"),
+                "result_type": rtype
+            })
+            
+    return result_list, stats
+
+def export_to_excel(checklist_header_id, title, flat_items, output_path):
+    """
+    Mengekspor daftar butir checklist ke file Excel (.xlsx) dengan styling rapi.
+    """
+    if not HAS_OPENPYXL:
+        raise RuntimeError("Library openpyxl belum terinstal.")
+        
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = f"WO_{checklist_header_id}"
+    
+    # Header Banner
+    ws.merge_cells("A1:H1")
+    title_cell = ws["A1"]
+    title_cell.value = f"P3-STE LEMBAR PERAWATAN | WO #{checklist_header_id} - {title.upper()}"
+    title_cell.font = Font(name="Calibri", size=13, bold=True, color="FFFFFF")
+    title_cell.fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
+    title_cell.alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[1].height = 32
+
+    # Sub banner info
+    ws.merge_cells("A2:H2")
+    info_cell = ws["A2"]
+    info_cell.value = f"Panduan: Isi kolom 'Hasil Pemeriksaan (Input)'. Nilai pilihan: Ya/Tidak (tipe ryt), Baik/Rusak (tipe rbt), atau angka/teks."
+    info_cell.font = Font(name="Calibri", size=10, italic=True, color="FFFFFF")
+    info_cell.fill = PatternFill(start_color="3B82F6", end_color="3B82F6", fill_type="solid")
+    info_cell.alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[2].height = 20
+
+    # Table Headers
+    headers = [
+        "No",
+        "Funcloc",
+        "Deskripsi Aset",
+        "ID Butir",
+        "Item Pemeriksaan",
+        "Acuan / Standar Nilai",
+        "Tipe Butir",
+        "Hasil Pemeriksaan (Input)"
+    ]
+    
+    ws.row_dimensions[4].height = 26
+    header_fill = PatternFill(start_color="1E40AF", end_color="1E40AF", fill_type="solid")
+    header_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+    thin_border = Border(
+        left=Side(style='thin', color='D1D5DB'),
+        right=Side(style='thin', color='D1D5DB'),
+        top=Side(style='thin', color='D1D5DB'),
+        bottom=Side(style='thin', color='D1D5DB')
+    )
+    
+    for col_idx, h_text in enumerate(headers, 1):
+        c = ws.cell(row=4, column=col_idx, value=h_text)
+        c.font = header_font
+        c.fill = header_fill
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        c.border = thin_border
+        
+    # Highlight input header
+    ws.cell(row=4, column=8).fill = PatternFill(start_color="B45309", end_color="B45309", fill_type="solid")
+
+    # Data Validation Dropdowns
+    dv_ryt = DataValidation(type="list", formula1='"Ya,Tidak"', allow_blank=True)
+    dv_rbt = DataValidation(type="list", formula1='"Baik,Rusak,Tidak Baik"', allow_blank=True)
+    ws.add_data_validation(dv_ryt)
+    ws.add_data_validation(dv_rbt)
+
+    input_fill = PatternFill(start_color="FEF9C3", end_color="FEF9C3", fill_type="solid") # soft yellow
+
+    row_idx = 5
+    counter = 1
+    for item in flat_items:
+        rtype = item.get("result_type")
+        if not rtype:
+            # Section header row
+            ws.merge_cells(start_row=row_idx, start_column=1, end_row=row_idx, end_column=8)
+            sec_cell = ws.cell(row=row_idx, column=1, value=f">> {item.get('item_care', 'BAGIAN')} [{item.get('funcloc')}]")
+            sec_cell.font = Font(name="Calibri", size=10, bold=True, color="1E3A8A")
+            sec_cell.fill = PatternFill(start_color="E0E7FF", end_color="E0E7FF", fill_type="solid")
+            sec_cell.alignment = Alignment(horizontal="left", vertical="center")
+            ws.row_dimensions[row_idx].height = 22
+            row_idx += 1
+            continue
+            
+        type_label = "Pilihan Ya/Tidak (ryt)" if rtype == "ryt" else ("Pilihan Baik/Rusak (rbt)" if rtype == "rbt" else "Isian Teks/Angka (text)")
+        
+        ws.cell(row=row_idx, column=1, value=counter).alignment = Alignment(horizontal="center", vertical="center")
+        ws.cell(row=row_idx, column=2, value=item.get("funcloc")).alignment = Alignment(horizontal="center", vertical="center")
+        ws.cell(row=row_idx, column=3, value=item.get("asset_desc")).alignment = Alignment(horizontal="left", vertical="center")
+        ws.cell(row=row_idx, column=4, value=item.get("item_id")).alignment = Alignment(horizontal="center", vertical="center")
+        ws.cell(row=row_idx, column=5, value=item.get("item_care")).alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        ws.cell(row=row_idx, column=6, value=item.get("reference")).alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        ws.cell(row=row_idx, column=7, value=type_label).alignment = Alignment(horizontal="center", vertical="center")
+        
+        # Kolom Input Hasil (Editable)
+        cell_input = ws.cell(row=row_idx, column=8, value=item.get("current_result") or "")
+        cell_input.fill = input_fill
+        cell_input.alignment = Alignment(horizontal="center", vertical="center")
+        cell_input.font = Font(name="Calibri", size=10, bold=True, color="000000")
+        
+        # Terapkan dropdown validation
+        if rtype == "ryt":
+            dv_ryt.add(cell_input)
+        elif rtype == "rbt":
+            dv_rbt.add(cell_input)
+
+        # Borders
+        for c_idx in range(1, 9):
+            ws.cell(row=row_idx, column=c_idx).border = thin_border
+            
+        ws.row_dimensions[row_idx].height = 24
+        row_idx += 1
+        counter += 1
+
+    # Auto Column Widths
+    col_widths = {
+        1: 6,   # No
+        2: 14,  # Funcloc
+        3: 28,  # Deskripsi
+        4: 12,  # ID Butir
+        5: 42,  # Item Care
+        6: 30,  # Acuan
+        7: 24,  # Tipe
+        8: 26   # Input Hasil
+    }
+    for col_num, width in col_widths.items():
+        ws.column_dimensions[get_column_letter(col_num)].width = width
+        
+    wb.save(output_path)
+    return output_path
+
+def import_from_excel(file_path):
+    """
+    Membaca berkas Excel hasil input pengguna dan mengembalikan list payload item yang siap dikirim.
+    """
+    if not HAS_OPENPYXL:
+        raise RuntimeError("Library openpyxl belum terinstal.")
+        
+    wb = openpyxl.load_workbook(file_path, data_only=True)
+    ws = wb.active
+    
+    parsed_items = []
+    skipped_empty = 0
+    
+    # Cari letak baris header (biasanya baris 4)
+    header_row = 4
+    col_map = {}
+    for c in range(1, 12):
+        val = str(ws.cell(row=header_row, column=c).value or "").strip().lower()
+        if "id butir" in val:
+            col_map["id"] = c
+        elif "funcloc" in val:
+            col_map["funcloc"] = c
+        elif "hasil pemeriksaan" in val or "input" in val:
+            col_map["result"] = c
+        elif "item pemeriksaan" in val:
+            col_map["care"] = c
+            
+    if "id" not in col_map or "funcloc" not in col_map or "result" not in col_map:
+        raise ValueError("Format file Excel tidak sesuai standar template P3-STE CLI.")
+
+    for row in range(header_row + 1, ws.max_row + 1):
+        item_id_val = ws.cell(row=row, column=col_map["id"]).value
+        funcloc_val = ws.cell(row=row, column=col_map["funcloc"]).value
+        result_val = ws.cell(row=row, column=col_map["result"]).value
+        care_val = ws.cell(row=row, column=col_map.get("care", 5)).value or ""
+        
+        if not item_id_val or not funcloc_val:
+            continue
+            
+        try:
+            item_id = int(item_id_val)
+        except ValueError:
+            continue
+            
+        clean_fl = str(funcloc_val).strip()
+        clean_res = str(result_val).strip() if result_val is not None else ""
+        
+        if clean_res:
+            # Normalisasi nilai pilihan
+            low = clean_res.lower()
+            if low in ["ya", "y", "yes", "true", "ok"]:
+                final_res = "Ya"
+            elif low in ["tidak", "t", "no", "false"]:
+                final_res = "Tidak"
+            elif low in ["baik", "b", "normal"]:
+                final_res = "Baik"
+            elif low in ["rusak", "tidak baik", "nok"]:
+                final_res = "Rusak"
+            else:
+                final_res = clean_res
+                
+            parsed_items.append({
+                "id": item_id,
+                "funcloc": clean_fl,
+                "result": final_res,
+                "item_care": care_val
+            })
+        else:
+            skipped_empty += 1
+            
+    return parsed_items, skipped_empty
+
+def export_to_csv(checklist_header_id, flat_items, output_path):
+    """
+    Ekspor versi CSV sederhana
+    """
+    with open(output_path, "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        writer.writerow(["No", "Funcloc", "Deskripsi Aset", "ID Butir", "Item Pemeriksaan", "Acuan Nilai", "Tipe", "Hasil Pemeriksaan (Input)"])
+        counter = 1
+        for it in flat_items:
+            rtype = it.get("result_type")
+            if not rtype:
+                continue
+            writer.writerow([
+                counter,
+                it.get("funcloc"),
+                it.get("asset_desc"),
+                it.get("item_id"),
+                it.get("item_care"),
+                it.get("reference"),
+                rtype,
+                it.get("current_result") or ""
+            ])
+            counter += 1
+    return output_path
