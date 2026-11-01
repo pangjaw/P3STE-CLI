@@ -233,7 +233,36 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
 
     print(f"     [+] Personil yang ditugaskan: {', '.join(pnc_list)}")
 
-    # 6. Pilihan Simpan Draft vs Kirim Final
+    # 6. Ringkasan Evaluasi / Menu Kegiatan
+    if not evaluation:
+        evaluation = {
+            "result": "baik",
+            "change_component": "-",
+            "identification_problem": "-",
+            "plan_problem": "-"
+        }
+
+    print(f"\n [4] RINGKASAN MENU KEGIATAN (EVALUASI):")
+    print(f"     • Hasil Penilaian      : {evaluation.get('result', 'baik')}")
+    print(f"     • Penggantian Komponen : {evaluation.get('change_component', '-')}")
+    print(f"     • Identifikasi Masalah : {evaluation.get('identification_problem', '-')}")
+    print(f"     • Rencana Tindak Lanjut: {evaluation.get('plan_problem', '-')}")
+    keg_ubah = input("     Gunakan nilai kegiatan di atas? [Enter = Ya / 'n' untuk ubah]: ").strip().lower()
+    if keg_ubah in ["n", "no", "ubah", "edit"]:
+        res_inp = input("     Hasil Penilaian [Baik / Tidak Baik] default [Baik]: ").strip().lower()
+        if res_inp in ["tidak", "rusak", "tidak baik", "tb"]:
+            evaluation["result"] = "tidak baik"
+        else:
+            evaluation["result"] = "baik"
+        comp_inp = input("     Penggantian Komponen / Elemen [-]: ").strip()
+        evaluation["change_component"] = comp_inp if comp_inp else "-"
+        ident_inp = input("     Identifikasi Masalah [-]: ").strip()
+        evaluation["identification_problem"] = ident_inp if ident_inp else "-"
+        plan_inp = input("     Rencana Tindak Lanjut Masalah pada Butir 3 [-]: ").strip()
+        evaluation["plan_problem"] = plan_inp if plan_inp else "-"
+        print(f"     [+] Data kegiatan diperbarui.")
+
+    # 7. Pilihan Simpan Draft vs Kirim Final
     print("-" * 70)
     print(" PILIHAN PENYIMPANAN KE SERVER:")
     print(" [1] Simpan Sementara sebagai Draft (Status WO: PROCESS)")

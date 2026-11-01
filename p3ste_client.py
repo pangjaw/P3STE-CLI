@@ -351,7 +351,8 @@ class P3SteClient:
             "id": int(checklist_header_id),
             "start": str(start_time),
             "longitude": str(longitude),
-            "latitude": str(latitude)
+            "latitude": str(latitude),
+            "tipe_kegiatan": 2
         }
 
         if evaluation and isinstance(evaluation, dict):
@@ -369,7 +370,8 @@ class P3SteClient:
 
         payload = {
             "checklist_header": header_data,
-            "checklist": checklist_items
+            "checklist": checklist_items,
+            "tipe_kegiatan": 2
         }
 
         if evaluation and isinstance(evaluation, dict):
