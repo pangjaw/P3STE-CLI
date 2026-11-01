@@ -12,20 +12,31 @@ try:
 except ImportError:
     HAS_OPENPYXL = False
 
-def flatten_checklist_items(content_data):
+def flatten_checklist_items(content_data, funcloc_list=None):
     """
     Mengubah struktur hierarki dari API /checklist/content menjadi daftar datar (flat)
     yang siap diproses atau diekspor ke tabel.
     """
     flat_items = []
     
+    if isinstance(content_data, dict):
+        if not funcloc_list:
+            funcloc_list = content_data.get("funcloc", [])
+        content_data = content_data.get("content", [])
+
     if not isinstance(content_data, list):
         return flat_items
 
+    default_fl = ""
+    default_desc = ""
+    if funcloc_list and isinstance(funcloc_list, list) and len(funcloc_list) > 0:
+        default_fl = funcloc_list[0].get("id") or ""
+        default_desc = funcloc_list[0].get("desc") or ""
+
     for parent in content_data:
         p_id = parent.get("id")
-        p_fl = parent.get("funcloc") or ""
-        p_desc = parent.get("desc") or parent.get("item_care") or ""
+        p_fl = parent.get("funcloc") or default_fl
+        p_desc = parent.get("desc") or parent.get("item_care") or default_desc
         
         children = parent.get("children", [])
         if children:
@@ -41,7 +52,6 @@ def flatten_checklist_items(content_data):
                     "current_result": ch.get("result")
                 })
         else:
-            # Butir mandiri tanpa children
             flat_items.append({
                 "parent_id": p_id,
                 "funcloc": p_fl,
@@ -343,3 +353,70 @@ def export_to_csv(checklist_header_id, flat_items, output_path):
             ])
             counter += 1
     return output_path
+
+def import_from_csv(file_path):
+    """
+    Membaca berkas CSV hasil input pengguna dan mengembalikan list payload item yang siap dikirim.
+    """
+    parsed_items = []
+    skipped_empty = 0
+    with open(file_path, "r", encoding="utf-8-sig") as f:
+        reader = csv.reader(f)
+        header = next(reader, None)
+        if not header:
+            return parsed_items, 0
+        
+        col_map = {}
+        for idx, col in enumerate(header):
+            c_low = col.lower().strip()
+            if "id butir" in c_low or "item_id" in c_low or c_low == "id":
+                col_map["id"] = idx
+            elif "funcloc" in c_low:
+                col_map["funcloc"] = idx
+            elif "hasil" in c_low or "input" in c_low or "result" in c_low:
+                col_map["result"] = idx
+            elif "item" in c_low or "pemeriksaan" in c_low:
+                col_map["care"] = idx
+                
+        id_idx = col_map.get("id", 3)
+        fl_idx = col_map.get("funcloc", 1)
+        res_idx = col_map.get("result", 7)
+        care_idx = col_map.get("care", 4)
+        
+        for row in reader:
+            if not row or len(row) <= max(id_idx, res_idx):
+                continue
+            id_val = row[id_idx].strip()
+            fl_val = row[fl_idx].strip() if len(row) > fl_idx else ""
+            res_val = row[res_idx].strip() if len(row) > res_idx else ""
+            care_val = row[care_idx].strip() if len(row) > care_idx else ""
+            
+            if not id_val:
+                continue
+            try:
+                item_id = int(id_val)
+            except ValueError:
+                continue
+                
+            if res_val:
+                low = res_val.lower()
+                if low in ["ya", "y", "yes", "true", "ok"]:
+                    final_res = "Ya"
+                elif low in ["tidak", "t", "no", "false"]:
+                    final_res = "Tidak"
+                elif low in ["baik", "b", "normal"]:
+                    final_res = "Baik"
+                elif low in ["rusak", "tidak baik", "nok"]:
+                    final_res = "Rusak"
+                else:
+                    final_res = res_val
+                parsed_items.append({
+                    "id": item_id,
+                    "funcloc": fl_val if (fl_val and fl_val != "-") else None,
+                    "result": final_res,
+                    "item_care": care_val
+                })
+            else:
+                skipped_empty += 1
+                
+    return parsed_items, skipped_empty

@@ -180,7 +180,7 @@ def handle_form_checklist_menu(client):
 
         elif sub_pilihan == "3":
             default_in = f"WO_{hid}_form_checklist.xlsx"
-            in_name = input(f" Masukkan path file Excel [{default_in}]: ").strip()
+            in_name = input(f" Masukkan path file (.xlsx / .csv) [{default_in}]: ").strip()
             final_in = in_name if in_name else default_in
             file_path = Path(final_in)
             
@@ -189,9 +189,12 @@ def handle_form_checklist_menu(client):
                 input("\n Tekan Enter untuk melanjutkan...")
                 continue
                 
-            print(f"\n [*] Membaca data dari Excel: {file_path.name} ...")
+            print(f"\n [*] Membaca data dari: {file_path.name} ...")
             try:
-                parsed_items, skipped_empty = checklist_form.import_from_excel(str(file_path))
+                if file_path.suffix.lower() == ".csv":
+                    parsed_items, skipped_empty = checklist_form.import_from_csv(str(file_path))
+                else:
+                    parsed_items, skipped_empty = checklist_form.import_from_excel(str(file_path))
                 print(f" [+] Berhasil membaca {len(parsed_items)} butir terisi ({skipped_empty} baris kosong).")
                 
                 if not parsed_items:
