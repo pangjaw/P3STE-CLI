@@ -10,6 +10,42 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 BASE_URL = "https://api.kai.id/p3ste"
 SESSION_FILE = Path(__file__).parent / "session.json"
 WO_CACHE_FILE = Path(__file__).parent / "wo_cache.json"
+ENV_FILE = Path(__file__).parent / ".env"
+
+def load_env_credentials():
+    """
+    Membaca NIPP dan Password dari file .env lokal (jika ada).
+    """
+    creds = {}
+    if ENV_FILE.exists():
+        try:
+            with open(ENV_FILE, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    creds[k.strip()] = v.strip().strip("'\"")
+        except Exception:
+            pass
+    return creds
+
+def save_env_credentials(nipp, password):
+    """
+    Menyimpan NIPP dan Password ke file .env lokal.
+    File .env otomatis diproteksi oleh .gitignore agar tidak terunggah ke Git.
+    """
+    try:
+        with open(ENV_FILE, "w", encoding="utf-8") as f:
+            f.write("# ========================================================\n")
+            f.write("# P3STE-CLI Environment Configuration\n")
+            f.write("# Berkas ini diproteksi oleh .gitignore (TIDAK terunggah ke Git)\n")
+            f.write("# ========================================================\n\n")
+            f.write(f"P3STE_NIPP={str(nipp).strip()}\n")
+            f.write(f"P3STE_PASSWORD={str(password).strip()}\n")
+        return True
+    except Exception:
+        return False
 
 class P3SteClient:
     def __init__(self):
@@ -18,7 +54,51 @@ class P3SteClient:
         self.session.verify = False
         self.token = None
         self.user_data = None
+        self.has_env = False
         self.load_session()
+        self.check_or_auto_login()
+
+    def check_or_auto_login(self):
+        """
+        Mengecek apakah .env memiliki kredensial. Jika token kosong atau expired,
+        otomatis melakukan login di background.
+        """
+        creds = load_env_credentials()
+        nipp = creds.get("P3STE_NIPP")
+        pwd = creds.get("P3STE_PASSWORD")
+        if nipp and pwd:
+            self.has_env = True
+            # Jika belum ada token atau token sudah mati, login otomatis
+            if not self.token or not self.check_auth():
+                self.login(nipp, pwd)
+
+    def request_with_retry(self, method, url, **kwargs):
+        """
+        Wrapper HTTP Request dengan auto-recovery jika token expired (401).
+        Jika .env tersedia, otomatis re-login dan ulangi request 1 kali secara transparan.
+        """
+        kwargs.setdefault("timeout", 30)
+        resp = self.session.request(method, url, **kwargs)
+        
+        # Cek apakah 401 Unauthenticated
+        is_401 = (resp.status_code == 401)
+        if not is_401:
+            try:
+                res_json = resp.json()
+                if isinstance(res_json, dict) and res_json.get("status") == 401:
+                    is_401 = True
+            except Exception:
+                pass
+
+        if is_401:
+            creds = load_env_credentials()
+            nipp = creds.get("P3STE_NIPP")
+            pwd = creds.get("P3STE_PASSWORD")
+            if nipp and pwd:
+                success, _ = self.login(nipp, pwd)
+                if success:
+                    resp = self.session.request(method, url, **kwargs)
+        return resp
 
     def load_session(self):
         if SESSION_FILE.exists():
@@ -235,7 +315,7 @@ class P3SteClient:
         if end_date:
             params["end_date"] = str(end_date)
 
-        resp = self.session.get(url, params=params, timeout=30)
+        resp = self.request_with_retry("GET", url, params=params, timeout=30)
         return resp.json()
 
     def get_content_checklist(self, checklist_header_id):
@@ -246,7 +326,7 @@ class P3SteClient:
         params = {
             "checklist_header_id": checklist_header_id
         }
-        resp = self.session.get(url, params=params, timeout=15)
+        resp = self.request_with_retry("GET", url, params=params, timeout=15)
         return resp.json()
 
     def get_checklist_detail(self, checklist_header_id):
@@ -254,7 +334,7 @@ class P3SteClient:
         Mengambil metadata detail lembar checklist (petugas pnc, foto, evaluasi, waktu)
         """
         url = f"{BASE_URL}/checklist/detail/{checklist_header_id}"
-        resp = self.session.get(url, timeout=15)
+        resp = self.request_with_retry("GET", url, timeout=15)
         return resp.json()
 
     def save_checklist(self, checklist_header_id, checklist_items, start_time=None, 
@@ -310,7 +390,7 @@ class P3SteClient:
         if submit_date:
             payload["submit_date"] = str(submit_date)
 
-        resp = self.session.post(f"{BASE_URL}/checklist/save", json=payload, timeout=30)
+        resp = self.request_with_retry("POST", f"{BASE_URL}/checklist/save", json=payload, timeout=30)
         return resp.json()
 
     def upload_foto_aset(self, endpoint_url, fields, files):

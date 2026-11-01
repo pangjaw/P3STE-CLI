@@ -497,12 +497,16 @@ def main():
             nipp = user_info.get("nipp") or user_info.get("username") or "-"
             role = user_info.get("role") or "PNC"
             print(f" [LOGIN] : Terhubung sebagai: {nama} (NIPP: {nipp} | Role: {role})")
+            if client.has_env:
+                print(f" [AUTH]  : Auto-Login & Silent Recovery via .env [AKTIF]")
             print(f" [SERVER]: {client.base_url} (Koneksi Aktif via Tailscale/Intranet)")
         else:
             print(" [STATUS]: Belum Login ke Server P3-STE KAI")
+            if client.has_env:
+                print(" [INFO]  : File .env terdeteksi. Silakan pilih Menu 1 untuk verifikasi.")
         print("-" * 70)
         print(" MENU UTAMA:")
-        print(" [1] Login Akun P3-STE (NIPP & Password)")
+        print(" [1] Login Akun P3-STE (NIPP & Password / Simpan ke .env)")
         print(" [2] Lihat Daftar Lembar Perawatan (Tugas / WO Aktif)")
         print(" [3] Rincian Butir Checklist & Aset dalam Lembar Perawatan")
         print(" [4] PENGISIAN FORM CHECKLIST WORK ORDER (Auto-Fill / Dari Excel)")
@@ -519,6 +523,26 @@ def main():
             print_banner()
             print(" LOGIN AKUN P3-STE KAI")
             print("-" * 70)
+            from p3ste_client import load_env_credentials, save_env_credentials
+
+            env_creds = load_env_credentials()
+            env_nipp = env_creds.get("P3STE_NIPP")
+            env_pwd = env_creds.get("P3STE_PASSWORD")
+
+            if env_nipp and env_pwd:
+                print(f" [i] Ditemukan akun tersimpan di .env (NIPP: {env_nipp})")
+                pake_env = input(" Gunakan akun dari .env ini untuk login? [Y/N] (default Y): ").strip().upper()
+                if pake_env != 'N':
+                    print(f"\n Menghubungkan ke {client.base_url}/auth/login ...")
+                    success, msg = client.login(env_nipp, env_pwd)
+                    if success:
+                        print(f" [+] {msg}")
+                        client.has_env = True
+                    else:
+                        print(f" [!] Gagal: {msg}")
+                    input("\n Tekan Enter untuk melanjutkan...")
+                    continue
+
             nipp = input(" Masukkan NIPP : ").strip()
             import getpass
             password = getpass.getpass(" Masukkan Password: ")
@@ -527,6 +551,11 @@ def main():
             success, msg = client.login(nipp, password)
             if success:
                 print(f" [+] {msg}")
+                save_choice = input("\n Simpan akun ini ke file .env untuk auto-login otomatis selanjutnya? [Y/N] (default Y): ").strip().upper()
+                if save_choice != 'N':
+                    save_env_credentials(nipp, password)
+                    client.has_env = True
+                    print(" [+] Berhasil disimpan ke .env (Aman dan otomatis diabaikan Git).")
             else:
                 print(f" [!] Gagal: {msg}")
             input("\n Tekan Enter untuk melanjutkan...")
