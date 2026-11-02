@@ -107,7 +107,115 @@ class P3SteHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_json({'status': 500, 'message': str(e)}, status=500)
 
-        # 6. Serve HTML App
+        # 6. API Scan Photos in Folder
+        elif path == '/api/scan-photos':
+            folder = qs.get('folder', [''])[0].strip('"\'')
+            fl = qs.get('funcloc', [''])[0]
+            desc = qs.get('desc', [''])[0]
+            if not folder:
+                self.send_json({'status': 400, 'message': 'folder path required'}, status=400)
+                return
+            p = Path(folder)
+            if not p.exists() or not p.is_dir():
+                self.send_json({'status': 404, 'message': f'Folder tidak ditemukan: {folder}', 'photos': []}, status=404)
+                return
+            
+            from cli import match_photos_for_asset
+            matched = match_photos_for_asset(fl, desc, folder)
+            
+            photos = []
+            for prog, label in [(0, '0% (Sebelum)'), (50, '50% (Proses)'), (100, '100% (Selesai)')]:
+                k = f"{prog}%"
+                fpath = matched.get(k)
+                if fpath and fpath.exists():
+                    sb = fpath.stat().st_size
+                    sz = f"{sb/1024:.1f} KB" if sb < 1024*1024 else f"{sb/(1024*1024):.2f} MB"
+                    photos.append({
+                        'progress': prog,
+                        'label': label,
+                        'filename': fpath.name,
+                        'path': str(fpath.resolve()),
+                        'size': sz,
+                        'url': f"/api/photo-file?path={urllib.parse.quote(str(fpath.resolve()))}",
+                        'found': True
+                    })
+                else:
+                    photos.append({
+                        'progress': prog,
+                        'label': label,
+                        'filename': '-',
+                        'path': '',
+                        'size': '-',
+                        'url': '',
+                        'found': False
+                    })
+            
+            found_count = sum(1 for ph in photos if ph['found'])
+            self.send_json({
+                'status': 200,
+                'folder': folder,
+                'found_count': found_count,
+                'photos': photos
+            })
+
+        # 7. API Serve Local Photo File
+        elif path == '/api/photo-file':
+            file_path_str = qs.get('path', [''])[0].strip('"\'')
+            if not file_path_str:
+                self.send_response(400)
+                self.end_headers()
+                return
+            fp = Path(file_path_str)
+            if not fp.exists() or not fp.is_file():
+                self.send_response(404)
+                self.end_headers()
+                return
+            ext = fp.suffix.lower()
+            mime_map = {
+                '.jpg': 'image/jpeg',
+                '.jpeg': 'image/jpeg',
+                '.png': 'image/png',
+                '.webp': 'image/webp',
+                '.gif': 'image/gif',
+                '.bmp': 'image/bmp'
+            }
+            mime = mime_map.get(ext, 'application/octet-stream')
+            try:
+                content = fp.read_bytes()
+                self.send_response(200)
+                self.send_header('Content-Type', mime)
+                self.send_header('Content-Length', str(len(content)))
+                self.send_header('Cache-Control', 'public, max-age=3600')
+                self.end_headers()
+                self.wfile.write(content)
+            except Exception as e:
+                self.send_response(500)
+                self.end_headers()
+
+        # 8. API Proxy Server Photo (P3-STE Authorized Image)
+        elif path == '/api/proxy-image':
+            img_url = qs.get('url', [''])[0]
+            if not img_url:
+                self.send_response(400)
+                self.end_headers()
+                return
+            try:
+                res = client.session.get(img_url, timeout=15)
+                if res.status_code == 200:
+                    self.send_response(200)
+                    self.send_header('Content-Type', res.headers.get('content-type', 'image/jpeg'))
+                    self.send_header('Content-Length', str(len(res.content)))
+                    self.send_header('Cache-Control', 'public, max-age=3600')
+                    self.end_headers()
+                    self.wfile.write(res.content)
+                else:
+                    self.send_response(res.status_code)
+                    self.end_headers()
+            except Exception:
+                self.send_response(502)
+                self.end_headers()
+
+        # 9. Serve HTML App
         elif path == '/' or path == '/index.html':
             html_file = Path("app_gui.html")
             if html_file.exists():
