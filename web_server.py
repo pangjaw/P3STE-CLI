@@ -85,7 +85,29 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 'last_occupied': last_t
             })
 
-        # 5. Serve HTML App
+        # 5. API Export Excel
+        elif path == '/api/export-excel':
+            hid = qs.get('hid', [None])[0]
+            title = qs.get('title', [f'WO #{hid}'])[0]
+            if not hid:
+                self.send_json({'status': 400, 'message': 'hid required'}, status=400)
+                return
+            try:
+                cont = client.get_content_checklist(hid)
+                flat = checklist_form.flatten_checklist_items(cont.get('content', []))
+                out_path = Path(f"WO_{hid}_form_checklist.xlsx").resolve()
+                checklist_form.export_to_excel(hid, title, flat, str(out_path))
+                
+                # Kirim berkas excel langsung sebagai file download
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                self.send_header('Content-Disposition', f'attachment; filename="WO_{hid}_form_checklist.xlsx"')
+                self.end_headers()
+                self.wfile.write(out_path.read_bytes())
+            except Exception as e:
+                self.send_json({'status': 500, 'message': str(e)}, status=500)
+
+        # 6. Serve HTML App
         elif path == '/' or path == '/index.html':
             html_file = Path("app_gui.html")
             if html_file.exists():
@@ -142,7 +164,36 @@ class P3SteHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_json({'status': 500, 'message': str(e)}, status=500)
 
-        # 3. API Upload Photos
+        # 3. API Import Excel
+        elif path == '/api/import-excel':
+            file_b64 = data.get('file_data')
+            filename = data.get('filename', 'upload.xlsx')
+            if not file_b64:
+                self.send_json({'status': 400, 'message': 'file_data required'}, status=400)
+                return
+            try:
+                # Decode and save to temp file
+                if ',' in file_b64:
+                    file_b64 = file_b64.split(',', 1)[1]
+                file_bytes = base64.b64decode(file_b64)
+                temp_file = Path(f"_temp_{filename}")
+                temp_file.write_bytes(file_bytes)
+
+                parsed_items, skipped, kegiatan_data = checklist_form.import_from_excel(str(temp_file))
+                if temp_file.exists():
+                    try: os.remove(temp_file)
+                    except Exception: pass
+
+                self.send_json({
+                    'status': 200,
+                    'message': f'Berhasil membaca {len(parsed_items)} butir dari file Excel ({skipped} baris kosong).',
+                    'items': parsed_items,
+                    'kegiatan': kegiatan_data
+                })
+            except Exception as e:
+                self.send_json({'status': 500, 'message': f'Gagal membaca Excel: {str(e)}'}, status=500)
+
+        # 4. API Upload Photos
         elif path == '/api/upload-photos':
             hid = data.get('hid')
             folder = data.get('folder')

@@ -122,9 +122,21 @@
             <p class="text-xs text-slate-400 mt-0.5" id="active-wo-desc">PERAWATAN CATU DAYA 1 BULANAN • Header ID: <span class="font-mono text-slate-200">910530</span></p>
           </div>
 
-          <div class="flex gap-2">
-            <button onclick="autoFillForm()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold shadow transition">
-              ⚡ Auto-Fill Normal/Baik
+          <!-- Action Buttons Bar -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Hidden File Input for Excel Import -->
+            <input type="file" id="excel-file-input" accept=".xlsx" class="hidden" onchange="handleExcelImportFile(event)">
+
+            <button onclick="downloadExcelTemplate()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow transition flex items-center gap-1.5" title="Export butir form ini ke berkas Excel (.xlsx)">
+              <span>📥</span> Export Excel
+            </button>
+
+            <button onclick="document.getElementById('excel-file-input').click()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow transition flex items-center gap-1.5" title="Import isian dari berkas Excel yang sudah diisi">
+              <span>📤</span> Import Excel
+            </button>
+
+            <button onclick="autoFillForm()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold shadow transition flex items-center gap-1">
+              <span>⚡</span> Auto-Fill Normal
             </button>
           </div>
         </div>
@@ -437,6 +449,68 @@
       });
       renderTable();
       log('[AUTO-FILL] Seluruh butir pilihan ganda diset normal.');
+    }
+
+    function downloadExcelTemplate() {
+      if (!activeHid) {
+        alert('Pilih Work Order terlebih dahulu.');
+        return;
+      }
+      log(`Mengunduh berkas Excel untuk WO #${activeHid} (${activeTitle}) ...`);
+      const downloadUrl = `/api/export-excel?hid=${activeHid}&title=${encodeURIComponent(activeTitle)}`;
+      window.location.href = downloadUrl;
+      setTimeout(() => {
+        log(`[+] Template Excel WO #${activeHid} berhasil diunduh ke komputer Anda.`);
+      }, 1000);
+    }
+
+    async function handleExcelImportFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      log(`Membaca berkas Excel: ${file.name} ...`);
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        const b64Data = e.target.result;
+        try {
+          const res = await fetch('/api/import-excel', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              file_data: b64Data,
+              filename: file.name
+            })
+          });
+          const d = await res.json();
+          if (d.status === 200) {
+            const importedItems = d.items || [];
+            // Cocokkan hasil import ke tabel saat ini
+            let matchCount = 0;
+            importedItems.forEach(imp => {
+              const target = currentItems.find(c => String(c.item_id) === String(imp.id));
+              if (target) {
+                target.current_result = imp.result;
+                matchCount++;
+              }
+            });
+
+            // Update evaluasi kegiatan jika ada
+            if (d.kegiatan) {
+              if (d.kegiatan.result) document.getElementById('kegiatan-res').value = d.kegiatan.result;
+              if (d.kegiatan.change_component) document.getElementById('kegiatan-comp').value = d.kegiatan.change_component;
+            }
+
+            renderTable();
+            log(`[🏆] BERHASIL IMPORT EXCEL! ${matchCount} butir form otomatis terisi dari berkas.`);
+          } else {
+            log(`[!] Gagal Import Excel: ${d.message}`);
+          }
+        } catch (err) {
+          log(`[!] Error Import: ${err.message}`);
+        }
+        event.target.value = '';
+      };
+      reader.readAsDataURL(file);
     }
 
     async function loadSchedule() {
