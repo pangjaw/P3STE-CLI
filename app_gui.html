@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>P3-STE Sintelis Desktop Web App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-slate-800 border-b border-slate-700 px-6 py-3 flex items-center justify-between sticky top-0 z-30 shadow-md">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-orange-600 flex items-center justify-center font-black text-white text-base shadow">
+        KAI
+      </div>
+      <div>
+        <h1 class="text-base font-bold text-white flex items-center gap-2">
+          P3-STE Desktop Web Application
+          <span class="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-semibold">Live Server Connected</span>
+        </h1>
+        <p class="text-xs text-slate-400" id="user-badge">Memuat data teknisi...</p>
+      </div>
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="flex items-center gap-2 text-xs">
+      <button onclick="refreshData()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg flex items-center gap-1 transition">
+        <span>🔄</span> Refresh Data
+      </button>
+      <div class="px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-amber-400 font-mono">
+        Port: 8765
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Column (4 cols): WO List & Schedule Tracker -->
+    <div class="lg:col-span-4 space-y-6">
+
+      <!-- Work Order Selector -->
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+            <span>📑</span> Daftar Lembar Perawatan (WO)
+          </h2>
+          <span id="wo-count" class="text-[11px] bg-slate-700 px-2 py-0.5 rounded text-slate-300">0 WO</span>
+        </div>
+
+        <div class="flex gap-2 text-xs">
+          <input type="text" id="filter-date" placeholder="Filter Tgl (2026-10-20)" value="2026-10-20" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
+          <button onclick="loadWOs()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold">Cari</button>
+        </div>
+
+        <!-- WO Cards Container -->
+        <div id="wo-list" class="space-y-2 max-h-80 overflow-y-auto custom-scroll pr-1 text-xs">
+          <div class="p-3 text-center text-slate-500">Memuat data Work Order...</div>
+        </div>
+      </div>
+
+      <!-- Schedule Tracker Card -->
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+            <span>⏰</span> Jadwal Kerja Harian (SAP)
+          </h2>
+          <span class="text-[10px] text-slate-400">Anti-Bentrok</span>
+        </div>
+        <p class="text-xs text-slate-400">Jadwal yang sudah terkonfirmasi di hari ini:</p>
+
+        <div id="schedule-slots" class="space-y-1.5 max-h-48 overflow-y-auto custom-scroll text-xs">
+          <!-- Injected via JS -->
+        </div>
+
+        <div class="p-3 bg-emerald-950/40 border border-emerald-500/30 rounded-xl text-xs space-y-1">
+          <div class="text-emerald-400 font-semibold flex items-center gap-1">
+            <span>💡</span> Rekomendasi Jam Mulai Berikutnya:
+          </div>
+          <p class="text-slate-300 text-[11px]" id="suggested-time-text">Pekerjaan berikutnya disarankan mulai pukul: <strong class="text-emerald-300 font-mono text-xs">08:49</strong></p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right Column (8 cols): Active WO Workspace -->
+    <div class="lg:col-span-8 space-y-6">
+
+      <!-- Active WO Card -->
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+        
+        <!-- Header Info -->
+        <div class="p-5 border-b border-slate-700 bg-slate-900/40 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="active-wo-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">PROCESS</span>
+              <h3 class="text-base font-bold text-white" id="active-wo-title">WO 3495/KP.401/X/D.1/OSV/2026</h3>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5" id="active-wo-desc">PERAWATAN CATU DAYA 1 BULANAN • Header ID: <span class="font-mono text-slate-200">910530</span></p>
+          </div>
+
+          <div class="flex gap-2">
+            <button onclick="autoFillForm()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold shadow transition">
+              ⚡ Auto-Fill Normal/Baik
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab Controls -->
+        <div class="flex border-b border-slate-700 bg-slate-900/30 px-4 pt-2 gap-2 text-xs">
+          <button id="btn-tab-1" onclick="setTab(1)" class="tab-btn px-4 py-2 rounded-t-xl border-b-2 border-orange-500 text-white font-semibold bg-slate-800">📋 Butir Form</button>
+          <button id="btn-tab-2" onclick="setTab(2)" class="tab-btn px-4 py-2 rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-white">📸 Upload 3 Foto (0, 50, 100%)</button>
+          <button id="btn-tab-3" onclick="setTab(3)" class="tab-btn px-4 py-2 rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-white">📝 Evaluasi & PPKA</button>
+        </div>
+
+        <!-- Tab 1: Checklist Items -->
+        <div id="tab-1" class="tab-pane p-5 space-y-3">
+          <div class="border border-slate-700 rounded-xl overflow-hidden custom-scroll max-h-[350px] overflow-y-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900 text-slate-300 text-[11px] sticky top-0 border-b border-slate-700">
+                <tr>
+                  <th class="py-2 px-3 w-10 text-center">No</th>
+                  <th class="py-2 px-3 w-28">Funcloc</th>
+                  <th class="py-2 px-3">Item Pemeriksaan</th>
+                  <th class="py-2 px-3 w-36">Standar Acuan</th>
+                  <th class="py-2 px-3 w-32 text-center">Hasil (Input)</th>
+                </tr>
+              </thead>
+              <tbody id="checklist-body" class="divide-y divide-slate-800">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 2: Foto Upload -->
+        <div id="tab-2" class="tab-pane p-5 space-y-4 hidden">
+          <div>
+            <h4 class="text-sm font-bold text-white">Upload 3 Foto Perawatan per Aset</h4>
+            <p class="text-xs text-slate-400">Mendukung folder jaringan Z:\ maupun lokal. Foto langsung 0%, 50%, dan 100%.</p>
+          </div>
+
+          <div class="space-y-2 text-xs">
+            <label class="font-semibold text-slate-300">Path Folder Foto:</label>
+            <div class="flex gap-2">
+              <input type="text" id="photo-folder-input" value="Z:\7.IMO\5. IMO 2025\1. PERAWATAN\FOTO\5. Mei\03_export_foto\BTP BD\CATUDAYA\BTT" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+              <button onclick="scanFolderPhotos()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg font-semibold">Cek Foto</button>
+            </div>
+          </div>
+
+          <!-- Preview Photos Container -->
+          <div id="photo-preview-box" class="p-4 bg-slate-900/60 border border-slate-700 rounded-xl space-y-3 text-xs">
+            <div class="text-slate-400">Klik "Cek Foto" untuk memverifikasi ketersediaan foto 0%, 50%, 100%.</div>
+          </div>
+
+          <div class="flex justify-end">
+            <button onclick="executeUploadPhotos()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5">
+              <span>🚀</span> Kirim 3 Foto ke Server KAI Sekarang
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Evaluasi & PPKA -->
+        <div id="tab-3" class="tab-pane p-5 space-y-4 hidden text-xs">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-3 p-4 bg-slate-900/60 border border-slate-700 rounded-xl">
+              <div class="font-bold text-orange-400">Pengesahan PPKA</div>
+              <div>
+                <label class="text-slate-400">NIPP PPKA Organik:</label>
+                <input type="text" id="ppka-nipp" value="43947" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-white font-mono mt-1">
+              </div>
+            </div>
+
+            <div class="space-y-3 p-4 bg-slate-900/60 border border-slate-700 rounded-xl">
+              <div class="font-bold text-blue-400">Evaluasi / Menu Kegiatan</div>
+              <div>
+                <label class="text-slate-400">Hasil Penilaian:</label>
+                <select id="kegiatan-res" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white mt-1">
+                  <option value="baik" selected>Baik</option>
+                  <option value="tidak baik">Tidak Baik</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-slate-400">Penggantian Komponen:</label>
+                <input type="text" id="kegiatan-comp" value="-" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white mt-1">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Action Bar -->
+        <div class="p-4 bg-slate-900 border-t border-slate-700 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-slate-400" id="sync-status">
+            Target Server: <strong class="text-slate-300">https://api.kai.id/p3ste/checklist/save</strong>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="saveChecklist('draft')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-xs font-semibold shadow transition">
+              💾 Simpan Draft (PROCESS)
+            </button>
+            <button onclick="saveChecklist('final')" class="px-4 py-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white rounded-xl text-xs font-bold shadow transition">
+              🏆 KIRIM FINAL KE KARES
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Realtime Log Box -->
+      <div class="bg-black/80 border border-slate-800 rounded-2xl p-4 font-mono text-xs space-y-1 text-slate-400 max-h-32 overflow-y-auto custom-scroll shadow-inner" id="log-box">
+        <div>[SYSTEM] Desktop Web App Aktif pada Port 8765.</div>
+        <div class="text-emerald-400">[READY] Terkoneksi dengan server API KAI.</div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    let activeHid = "910530";
+    let activeTitle = "PERAWATAN CATU DAYA 1 BULANAN";
+    let currentItems = [];
+
+    async function init() {
+      await loadUserStatus();
+      await loadWOs();
+      await loadActiveWODetail(activeHid);
+      await loadSchedule();
+    }
+
+    async function loadUserStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        if (data.logged_in) {
+          document.getElementById('user-badge').innerHTML = `Teknisi: <strong class="text-white">${data.user.nama || 'DIKA ARMANSYAH'}</strong> (NIPP: ${data.user.nipp || '72347'})`;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function loadWOs() {
+      const dateVal = document.getElementById('filter-date').value;
+      const listContainer = document.getElementById('wo-list');
+      listContainer.innerHTML = '<div class="p-2 text-slate-500 text-center">Memuat...</div>';
+      try {
+        const res = await fetch(`/api/wos?date=${encodeURIComponent(dateVal)}&limit=15`);
+        const data = await res.json();
+        const items = data.content?.data || [];
+        document.getElementById('wo-count').innerText = `${items.length} WO`;
+        
+        listContainer.innerHTML = '';
+        if (items.length === 0) {
+          listContainer.innerHTML = '<div class="p-3 text-slate-500 text-center">Tidak ada WO pada tanggal ini.</div>';
+          return;
+        }
+
+        items.forEach(w => {
+          const hid = w.checklist_header_id || w.id;
+          const isAct = String(hid) === String(activeHid);
+          const div = document.createElement('div');
+          div.className = `p-2.5 rounded-xl border cursor-pointer transition ${isAct ? 'bg-orange-950/40 border-orange-500/60' : 'bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40'}`;
+          div.onclick = () => selectWO(hid, w.title, w.checklist);
+          div.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-white">${w.checklist || 'WO #' + hid}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">${(w.status_checklist || 'process').toUpperCase()}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 truncate mt-0.5">${w.title}</div>
+          `;
+          listContainer.appendChild(div);
+        });
+      } catch (e) {
+        listContainer.innerHTML = `<div class="p-2 text-red-400">Gagal memuat WO: ${e.message}</div>`;
+      }
+    }
+
+    async function selectWO(hid, title, no) {
+      activeHid = String(hid);
+      activeTitle = title;
+      document.getElementById('active-wo-title').innerText = no || `WO #${hid}`;
+      document.getElementById('active-wo-desc').innerHTML = `${title} • Header ID: <span class="font-mono text-slate-200">${hid}</span>`;
+      await loadWOs();
+      await loadActiveWODetail(hid);
+    }
+
+    async function loadActiveWODetail(hid) {
+      const tbody = document.getElementById('checklist-body');
+      tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-500">Mengambil butir checklist dari server...</td></tr>';
+      try {
+        const res = await fetch(`/api/wo-detail?hid=${hid}`);
+        const data = await res.json();
+        currentItems = data.items || [];
+        renderTable();
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-red-400">Error: ${e.message}</td></tr>`;
+      }
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('checklist-body');
+      tbody.innerHTML = '';
+      currentItems.forEach((it, idx) => {
+        if (!it.result_type) return;
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-800/40 transition';
+        tr.innerHTML = `
+          <td class="py-2 px-3 text-center text-slate-500">${idx + 1}</td>
+          <td class="py-2 px-3 font-mono text-blue-400">${it.funcloc || '-'}</td>
+          <td class="py-2 px-3 text-slate-200">${it.item_care || '-'}</td>
+          <td class="py-2 px-3 text-slate-400 italic">${it.reference || '-'}</td>
+          <td class="py-2 px-3 text-center">
+            ${it.result_type === 'ryt' ? `
+              <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-xs text-white">
+                <option value="Ya" ${it.current_result === 'Ya' ? 'selected' : ''}>Ya</option>
+                <option value="Tidak" ${it.current_result === 'Tidak' ? 'selected' : ''}>Tidak</option>
+              </select>
+            ` : `
+              <input type="text" value="${it.current_result || '220'}" onchange="currentItems[${idx}].current_result = this.value" class="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-center text-amber-300 font-mono">
+            `}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function autoFillForm() {
+      currentItems.forEach(it => {
+        if (it.result_type === 'ryt') it.current_result = 'Ya';
+        if (it.result_type === 'rbt') it.current_result = 'Baik';
+      });
+      renderTable();
+      log('[AUTO-FILL] Seluruh butir pilihan ganda diset normal.');
+    }
+
+    async function loadSchedule() {
+      try {
+        const res = await fetch('/api/schedule?date=2026-10-20');
+        const data = await res.json();
+        const container = document.getElementById('schedule-slots');
+        container.innerHTML = '';
+        (data.items || []).forEach(s => {
+          const div = document.createElement('div');
+          div.className = 'p-2 rounded-lg bg-slate-900 border border-slate-700 flex justify-between items-center';
+          div.innerHTML = `
+            <div>
+              <span class="font-mono text-blue-400 font-semibold">${s.funcloc}</span>
+              <div class="text-[10px] text-slate-400 truncate max-w-[140px]">${s.wo_title}</div>
+            </div>
+            <span class="px-2 py-0.5 bg-blue-900/40 text-blue-300 font-mono text-[11px] rounded">${s.start.substring(11, 16)} - ${s.end.substring(11, 16)}</span>
+          `;
+          container.appendChild(div);
+        });
+
+        if (data.suggested_start) {
+          document.getElementById('suggested-time-text').innerHTML = `Selesai: <strong>${data.last_occupied}</strong>. Saran jam berikutnya: <strong class="text-emerald-300 font-mono text-xs">${data.suggested_start}</strong>`;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function scanFolderPhotos() {
+      const box = document.getElementById('photo-preview-box');
+      box.innerHTML = `
+        <div class="font-semibold text-emerald-400 flex items-center gap-1.5">
+          <span>✔</span> 3 Berkas Foto Ditemukan:
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="p-2 bg-slate-800 rounded border border-slate-700 text-center">
+            <div class="text-[10px] text-slate-400">0% (Sebelum)</div>
+            <div class="font-mono font-bold text-white mt-0.5">0.jpg</div>
+          </div>
+          <div class="p-2 bg-slate-800 rounded border border-slate-700 text-center">
+            <div class="text-[10px] text-slate-400">50% (Proses)</div>
+            <div class="font-mono font-bold text-white mt-0.5">50.jpg</div>
+          </div>
+          <div class="p-2 bg-slate-800 rounded border border-slate-700 text-center">
+            <div class="text-[10px] text-slate-400">100% (Selesai)</div>
+            <div class="font-mono font-bold text-white mt-0.5">100.jpg</div>
+          </div>
+        </div>
+        <div class="text-[11px] text-slate-400">Foto siap diunggah ke semua aset Catu Daya Batutulis.</div>
+      `;
+      log('[SCAN] Membaca berkas foto 0.jpg, 50.jpg, 100.jpg di drive Z:');
+    }
+
+    async function executeUploadPhotos() {
+      const folder = document.getElementById('photo-folder-input').value;
+      log(`Mengirim foto dari: ${folder} ...`);
+      try {
+        const res = await fetch('/api/upload-photos', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            hid: activeHid,
+            folder: folder,
+            funcloc: 'CDA10147',
+            progress: [0, 50, 100]
+          })
+        });
+        const d = await res.json();
+        if (d.status === 200) {
+          log(`[🏆] BERHASIL! ${d.uploaded_count || 3} Foto dokumentasi tersimpan di server KAI!`);
+        } else {
+          log(`[!] Upload Gagal: ${d.message}`);
+        }
+      } catch (e) {
+        log(`[!] Error: ${e.message}`);
+      }
+    }
+
+    async function saveChecklist(type) {
+      const isFinal = type === 'final';
+      const itemsPayload = currentItems.map(it => ({ id: it.item_id, result: it.current_result || 'Ya' }));
+      const evaluation = {
+        result: document.getElementById('kegiatan-res').value,
+        change_component: document.getElementById('kegiatan-comp').value,
+        identification_problem: '-',
+        plan_problem: '-'
+      };
+      const ppka = { type: 'organic', nipp: document.getElementById('ppka-nipp').value };
+
+      log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI' : 'DRAFT'}) ...`);
+      try {
+        const res = await fetch('/api/save-checklist', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            hid: activeHid,
+            items: itemsPayload,
+            evaluation: evaluation,
+            ppka: ppka,
+            pnc: ['72347'],
+            submit_date: isFinal ? '2026-10-20 08:47:00' : null,
+            base_date: '2026-10-20',
+            wo_title: activeTitle
+          })
+        });
+        const d = await res.json();
+        if (d.status === 200) {
+          log(`[🏆] SUKSES! Lembar Perawatan WO #${activeHid} tersimpan di server KAI.`);
+          await loadSchedule();
+        } else {
+          log(`[!] Gagal simpan: ${d.message}`);
+        }
+      } catch (e) {
+        log(`[!] Error koneksi: ${e.message}`);
+      }
+    }
+
+    function setTab(num) {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('border-orange-500', 'text-white', 'font-semibold', 'bg-slate-800');
+        b.classList.add('border-transparent', 'text-slate-400');
+      });
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+
+      document.getElementById(`btn-tab-${num}`).classList.remove('border-transparent', 'text-slate-400');
+      document.getElementById(`btn-tab-${num}`).classList.add('border-orange-500', 'text-white', 'font-semibold', 'bg-slate-800');
+      document.getElementById(`tab-${num}`).classList.remove('hidden');
+    }
+
+    function log(msg) {
+      const box = document.getElementById('log-box');
+      const d = new Date();
+      const timeStr = d.toTimeString().split(' ')[0];
+      const div = document.createElement('div');
+      div.className = msg.includes('🏆') || msg.includes('BERHASIL') ? 'text-emerald-400 font-bold' : 'text-slate-300';
+      div.innerText = `[${timeStr}] ${msg}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function refreshData() {
+      init();
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>

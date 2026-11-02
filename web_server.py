@@ -1,0 +1,199 @@
+import os
+import sys
+import json
+import base64
+import urllib.parse
+from http.server import HTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+from p3ste_client import P3SteClient, load_daily_schedule, save_daily_schedule, get_next_available_time, generate_order_confirmation
+import checklist_form
+
+PORT = 8765
+client = P3SteClient()
+
+class P3SteHandler(BaseHTTPRequestHandler):
+    def send_json(self, data, status=200):
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.end_headers()
+        self.wfile.write(json.dumps(data).encode('utf-8'))
+
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.end_headers()
+
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+
+        # 1. API Status / Auth
+        if path == '/api/status':
+            user = client.user_data or {}
+            self.send_json({
+                'logged_in': bool(client.token),
+                'user': user,
+                'token': client.token[:10] + '...' if client.token else None,
+                'has_env': getattr(client, 'has_env', False)
+            })
+
+        # 2. API List WOs
+        elif path == '/api/wos':
+            page = int(qs.get('page', [1])[0])
+            status = qs.get('status', [None])[0]
+            date_filter = qs.get('date', [None])[0]
+            status_int = int(status) if status and status.isdigit() else None
+            try:
+                res = client.get_daftar_perawatan(page=page, status=status_int, tanggal_program=date_filter, limit=15)
+                self.send_json(res)
+            except Exception as e:
+                self.send_json({'status': 500, 'message': str(e)}, status=500)
+
+        # 3. API WO Detail & Items
+        elif path == '/api/wo-detail':
+            hid = qs.get('hid', [None])[0]
+            if not hid:
+                self.send_json({'status': 400, 'message': 'hid required'}, status=400)
+                return
+            try:
+                det = client.get_checklist_detail(hid)
+                cont = client.get_content_checklist(hid)
+                flat = checklist_form.flatten_checklist_items(cont.get('content', []))
+                self.send_json({
+                    'status': 200,
+                    'detail': det.get('content', {}),
+                    'items': flat
+                })
+            except Exception as e:
+                self.send_json({'status': 500, 'message': str(e)}, status=500)
+
+        # 4. API Daily Schedule Tracker
+        elif path == '/api/schedule':
+            date_val = qs.get('date', ['2026-10-20'])[0]
+            sched = load_daily_schedule()
+            next_t, last_t = get_next_available_time(date_val)
+            self.send_json({
+                'date': date_val,
+                'items': sched.get(date_val, []),
+                'suggested_start': next_t,
+                'last_occupied': last_t
+            })
+
+        # 5. Serve HTML App
+        elif path == '/' or path == '/index.html':
+            html_file = Path("app_gui.html")
+            if html_file.exists():
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.end_headers()
+                self.wfile.write(html_file.read_bytes())
+            else:
+                self.send_response(404)
+                self.end_headers()
+        else:
+            self.send_response(404)
+            self.end_headers()
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        length = int(self.headers.get('Content-Length', 0))
+        body = self.rfile.read(length)
+        data = json.loads(body.decode('utf-8')) if body else {}
+
+        # 1. API Login
+        if path == '/api/login':
+            nipp = data.get('nipp')
+            pwd = data.get('password')
+            ok, msg = client.login(nipp, pwd)
+            self.send_json({'success': ok, 'message': msg, 'user': client.user_data})
+
+        # 2. API Save Checklist
+        elif path == '/api/save-checklist':
+            hid = data.get('hid')
+            items = data.get('items', [])
+            evaluation = data.get('evaluation')
+            order_conf = data.get('order_confirmation')
+            ppka = data.get('ppka')
+            pnc = data.get('pnc')
+            submit_date = data.get('submit_date')
+            base_date = data.get('base_date', '2026-10-20')
+            wo_title = data.get('wo_title', f'WO #{hid}')
+
+            try:
+                res = client.save_checklist(
+                    checklist_header_id=hid,
+                    checklist_items=items,
+                    evaluation=evaluation,
+                    order_confirmation=order_conf,
+                    ppka=ppka,
+                    pnc=pnc,
+                    submit_date=submit_date
+                )
+                if res.get('status') == 200 and order_conf:
+                    save_daily_schedule(base_date, hid, wo_title, order_conf)
+                self.send_json(res)
+            except Exception as e:
+                self.send_json({'status': 500, 'message': str(e)}, status=500)
+
+        # 3. API Upload Photos
+        elif path == '/api/upload-photos':
+            hid = data.get('hid')
+            folder = data.get('folder')
+            fl = data.get('funcloc')
+            progress_list = data.get('progress', [0, 50, 100])
+            from cli import match_photos_for_asset
+            matched = match_photos_for_asset(fl, '', folder)
+            
+            images_payload = []
+            for prog in progress_list:
+                k = f"{prog}%"
+                fpath = matched.get(k)
+                if fpath and fpath.exists():
+                    with open(fpath, 'rb') as bf:
+                        b64 = base64.b64encode(bf.read()).decode('utf-8')
+                    images_payload.append({
+                        'image': b64,
+                        'progress': prog,
+                        'funcloc': fl
+                    })
+
+            if not images_payload:
+                self.send_json({'status': 400, 'message': 'Tidak ada foto yang cocok ditemukan di folder.'}, status=400)
+                return
+
+            try:
+                user_nipp = str(client.user_data.get('nipp') or '72347') if client.user_data else '72347'
+                res = client.save_checklist(
+                    checklist_header_id=hid,
+                    checklist_items=[],
+                    image_kegiatan=images_payload,
+                    pnc=[user_nipp]
+                )
+                self.send_json({
+                    'status': res.get('status'),
+                    'message': res.get('message'),
+                    'uploaded_count': len(images_payload)
+                })
+            except Exception as e:
+                self.send_json({'status': 500, 'message': str(e)}, status=500)
+        else:
+            self.send_json({'status': 404, 'message': 'Not Found'}, status=404)
+
+def run_server():
+    server = HTTPServer(('127.0.0.1', PORT), P3SteHandler)
+    print(f"[*] P3-STE Web App Server berjalan di http://localhost:{PORT}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    server.server_close()
+
+if __name__ == '__main__':
+    run_server()
