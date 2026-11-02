@@ -53,9 +53,27 @@
           <span id="wo-count" class="text-[11px] bg-slate-700 px-2 py-0.5 rounded text-slate-300">0 WO</span>
         </div>
 
+        <!-- Filter Status Tab Pills -->
+        <div class="grid grid-cols-4 gap-1 p-1 bg-slate-900 rounded-xl text-[10px] font-semibold text-center">
+          <button id="pill-status-all" onclick="setStatusFilter('all')" class="status-pill py-1.5 rounded-lg bg-orange-600 text-white transition">SEMUA</button>
+          <button id="pill-status-process" onclick="setStatusFilter('4')" class="status-pill py-1.5 rounded-lg text-slate-400 hover:text-white transition">PROCESS</button>
+          <button id="pill-status-done" onclick="setStatusFilter('5')" class="status-pill py-1.5 rounded-lg text-slate-400 hover:text-white transition">SELESAI</button>
+          <button id="pill-status-new" onclick="setStatusFilter('1')" class="status-pill py-1.5 rounded-lg text-slate-400 hover:text-white transition">BARU</button>
+        </div>
+
         <div class="flex gap-2 text-xs">
-          <input type="text" id="filter-date" placeholder="Filter Tgl (2026-10-20)" value="2026-10-20" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
-          <button onclick="loadWOs()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold">Cari</button>
+          <input type="text" id="filter-date" placeholder="Filter Tanggal (e.g. 2026-10-20 atau kosongkan)" value="" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white placeholder-slate-500">
+          <button onclick="loadWOs()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold transition">Filter</button>
+          <button onclick="clearDateFilter()" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg" title="Tampilkan Semua Tanggal">All</button>
+        </div>
+
+        <!-- Pagination Controls -->
+        <div class="flex items-center justify-between text-[11px] text-slate-400 px-1 pt-1 border-t border-slate-700/60">
+          <span id="page-indicator">Halaman 1 / 1</span>
+          <div class="flex gap-1">
+            <button onclick="changePage(-1)" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded text-slate-200">Prev</button>
+            <button onclick="changePage(1)" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded text-slate-200">Next</button>
+          </div>
         </div>
 
         <!-- WO Cards Container -->
@@ -245,48 +263,114 @@
       }
     }
 
+    let currentStatusFilter = 'all';
+    let currentPage = 1;
+    let totalPages = 1;
+
+    function setStatusFilter(statusVal) {
+      currentStatusFilter = statusVal;
+      currentPage = 1;
+      document.querySelectorAll('.status-pill').forEach(p => {
+        p.classList.remove('bg-orange-600', 'text-white');
+        p.classList.add('text-slate-400');
+      });
+      const pillMap = { 'all': 'pill-status-all', '4': 'pill-status-process', '5': 'pill-status-done', '1': 'pill-status-new' };
+      const activePill = document.getElementById(pillMap[statusVal]);
+      if (activePill) {
+        activePill.classList.remove('text-slate-400');
+        activePill.classList.add('bg-orange-600', 'text-white');
+      }
+      loadWOs();
+    }
+
+    function clearDateFilter() {
+      document.getElementById('filter-date').value = '';
+      currentPage = 1;
+      loadWOs();
+    }
+
+    function changePage(delta) {
+      const next = currentPage + delta;
+      if (next >= 1 && next <= totalPages) {
+        currentPage = next;
+        loadWOs();
+      }
+    }
+
     async function loadWOs() {
-      const dateVal = document.getElementById('filter-date').value;
+      const dateVal = document.getElementById('filter-date').value.trim();
       const listContainer = document.getElementById('wo-list');
-      listContainer.innerHTML = '<div class="p-2 text-slate-500 text-center">Memuat...</div>';
+      listContainer.innerHTML = '<div class="p-3 text-slate-500 text-center">Memuat daftar Work Order...</div>';
+
+      let url = `/api/wos?page=${currentPage}&limit=15`;
+      if (currentStatusFilter !== 'all') {
+        url += `&status=${currentStatusFilter}`;
+      }
+      if (dateVal) {
+        url += `&date=${encodeURIComponent(dateVal)}`;
+      }
+
       try {
-        const res = await fetch(`/api/wos?date=${encodeURIComponent(dateVal)}&limit=15`);
+        const res = await fetch(url);
         const data = await res.json();
         const items = data.content?.data || [];
-        document.getElementById('wo-count').innerText = `${items.length} WO`;
+        totalPages = data.content?.last_page || 1;
+        currentPage = data.content?.current_page || 1;
+
+        document.getElementById('wo-count').innerText = `${data.content?.total || items.length} WO`;
+        document.getElementById('page-indicator').innerText = `Halaman ${currentPage} / ${totalPages}`;
         
         listContainer.innerHTML = '';
         if (items.length === 0) {
-          listContainer.innerHTML = '<div class="p-3 text-slate-500 text-center">Tidak ada WO pada tanggal ini.</div>';
+          listContainer.innerHTML = '<div class="p-4 text-slate-500 text-center">Tidak ada WO dengan kriteria ini.</div>';
           return;
         }
 
         items.forEach(w => {
           const hid = w.checklist_header_id || w.id;
           const isAct = String(hid) === String(activeHid);
+          const rawStatus = (w.status_checklist || 'new').toLowerCase();
+          
+          let statusBadgeClass = 'bg-slate-800 text-slate-300';
+          if (rawStatus === 'process') statusBadgeClass = 'bg-amber-500/20 text-amber-300 border border-amber-500/40';
+          else if (rawStatus === 'done' || rawStatus === 'selesai') statusBadgeClass = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          else if (rawStatus === 'wait kares' || rawStatus === 'wait_kares') statusBadgeClass = 'bg-blue-500/20 text-blue-300 border border-blue-500/40';
+
           const div = document.createElement('div');
-          div.className = `p-2.5 rounded-xl border cursor-pointer transition ${isAct ? 'bg-orange-950/40 border-orange-500/60' : 'bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40'}`;
-          div.onclick = () => selectWO(hid, w.title, w.checklist);
+          div.className = `p-2.5 rounded-xl border cursor-pointer transition ${isAct ? 'bg-orange-950/40 border-orange-500/60 shadow-sm' : 'bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40'}`;
+          div.onclick = () => selectWO(hid, w.title, w.checklist, rawStatus);
           div.innerHTML = `
             <div class="flex items-center justify-between">
-              <span class="font-bold text-white">${w.checklist || 'WO #' + hid}</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">${(w.status_checklist || 'process').toUpperCase()}</span>
+              <span class="font-bold text-white text-xs">${w.checklist || 'WO #' + hid}</span>
+              <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${statusBadgeClass}">${rawStatus.toUpperCase()}</span>
             </div>
-            <div class="text-[11px] text-slate-400 truncate mt-0.5">${w.title}</div>
+            <div class="text-[11px] text-slate-300 truncate mt-0.5">${w.title}</div>
+            <div class="text-[10px] text-slate-500 flex justify-between mt-1">
+              <span>Header ID: ${hid}</span>
+              <span>📅 ${w.tanggal_program || '-'}</span>
+            </div>
           `;
           listContainer.appendChild(div);
         });
       } catch (e) {
-        listContainer.innerHTML = `<div class="p-2 text-red-400">Gagal memuat WO: ${e.message}</div>`;
+        listContainer.innerHTML = `<div class="p-3 text-red-400">Gagal memuat WO: ${e.message}</div>`;
       }
     }
 
-    async function selectWO(hid, title, no) {
+    async function selectWO(hid, title, no, status = 'process') {
       activeHid = String(hid);
       activeTitle = title;
       document.getElementById('active-wo-title').innerText = no || `WO #${hid}`;
       document.getElementById('active-wo-desc').innerHTML = `${title} • Header ID: <span class="font-mono text-slate-200">${hid}</span>`;
-      await loadWOs();
+      
+      const badge = document.getElementById('active-wo-badge');
+      badge.innerText = status.toUpperCase();
+      if (status === 'done') {
+        badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      } else {
+        badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+      }
+
       await loadActiveWODetail(hid);
     }
 
