@@ -18,8 +18,31 @@ def print_banner():
 def match_photos_for_asset(funcloc, desc, folder_path):
     """
     Mencari 3 foto (0%, 50%, 100%) untuk suatu kode aset / deskripsi di folder.
+    Mendukung format nama langsung: '0.jpg', '50.jpg', '100.jpg' (seperti folder Z:),
+    maupun format berlabel funcloc/aset.
     """
-    all_files = list(Path(folder_path).glob("*.*"))
+    p = Path(folder_path)
+    if not p.exists():
+        return {"0%": None, "50%": None, "100%": None}
+
+    # 1. Cek langsung jika folder tersebut memiliki file 0.jpg, 50.jpg, 100.jpg secara langsung
+    f0 = p / "0.jpg"
+    if not f0.exists(): f0 = p / "0.jpeg"
+    if not f0.exists(): f0 = p / "0.png"
+
+    f50 = p / "50.jpg"
+    if not f50.exists(): f50 = p / "50.jpeg"
+    if not f50.exists(): f50 = p / "50.png"
+
+    f100 = p / "100.jpg"
+    if not f100.exists(): f100 = p / "100.jpeg"
+    if not f100.exists(): f100 = p / "100.png"
+
+    if f0.exists() and f50.exists() and f100.exists():
+        return {"0%": f0, "50%": f50, "100%": f100}
+
+    # 2. Pencarian dinamis berdasarkan nama funcloc atau deskripsi aset
+    all_files = list(p.glob("*.*"))
     img_files = [f for f in all_files if f.suffix.lower() in ['.jpg', '.jpeg', '.png']]
     
     clean_fl = re.sub(r'[^a-zA-Z0-9]', '', str(funcloc)).lower()
@@ -44,17 +67,17 @@ def match_photos_for_asset(funcloc, desc, folder_path):
     matched.sort(key=lambda x: x.name)
     res = {"0%": None, "50%": None, "100%": None}
     
-    # 1. Cek berdasarkan label eksplisit
+    # Cek berdasarkan label eksplisit
     for f in matched:
         nl = f.stem.lower()
-        if "0%" in nl or "_0." in f.name.lower() or nl.endswith("_0") or "awal" in nl or "sebelum" in nl:
+        if "0%" in nl or "_0." in f.name.lower() or nl.endswith("_0") or nl == "0" or "awal" in nl or "sebelum" in nl:
             res["0%"] = f
-        elif "50%" in nl or "_50." in f.name.lower() or nl.endswith("_50") or "proses" in nl:
+        elif "50%" in nl or "_50." in f.name.lower() or nl.endswith("_50") or nl == "50" or "proses" in nl:
             res["50%"] = f
-        elif "100%" in nl or "_100." in f.name.lower() or nl.endswith("_100") or "akhir" in nl or "sesudah" in nl:
+        elif "100%" in nl or "_100." in f.name.lower() or nl.endswith("_100") or nl == "100" or "akhir" in nl or "sesudah" in nl:
             res["100%"] = f
 
-    # 2. Jika tidak ada label teks 0%, 50%, 100% tapi ada 3 foto berurutan:
+    # Jika tidak ada label teks 0%, 50%, 100% tapi ada 3 foto berurutan:
     if len(matched) >= 3 and (not res["0%"] or not res["50%"] or not res["100%"]):
         res["0%"] = matched[0]
         res["50%"] = matched[1]
@@ -129,6 +152,10 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
     if wo_info and wo_info.get("tanggal_program"):
         base_date = wo_info.get("tanggal_program")
 
+    # Ambil rekomendasi jam otomatis dari daily_schedule.json
+    from p3ste_client import get_next_available_time, save_daily_schedule
+    suggested_start, last_occupied = get_next_available_time(base_date)
+
     # 2. Extract funclocs
     funclocs = []
     if raw_funclocs:
@@ -146,9 +173,13 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
     # 3. Prompt Aturan Jam (Default: 15 menit per aset)
     print(f" [1] PENGISIAN JAM KERJA (ORDER CONFIRMATION):")
     print(f"     Tanggal Program WO : {base_date}")
-    t_start_inp = input("     Jam Mulai Pengerjaan Pertama [08:00]: ").strip()
+    if last_occupied:
+        print(f"     [i] Tracker Harian  : Pada {base_date}, pekerjaan terakhir selesai pukul {last_occupied}.")
+        print(f"     [i] Rekomendasi Jam : Disarankan mulai pukul {suggested_start} (Anti-Bentrok SAP).")
+    
+    t_start_inp = input(f"     Jam Mulai Pengerjaan Pertama [{suggested_start}]: ").strip()
     if not t_start_inp:
-        t_start_inp = "08:00"
+        t_start_inp = suggested_start
     try:
         sh, sm = [int(x) for x in t_start_inp.split(":")[:2]]
     except Exception:
@@ -309,6 +340,12 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
         )
 
         if res.get("status") == 200:
+            # Simpan jadwal yang terisi ke tracker harian lokal
+            try:
+                save_daily_schedule(base_date, hid, (wo_info.get("title") if wo_info else f"WO #{hid}"), order_conf)
+            except Exception:
+                pass
+
             if submit_date:
                 print(f"\n [🏆] SUKSES FINALISASI! Lembar Perawatan WO #{hid} berhasil dikirim ke Kares (Status: WAIT KARES).")
             else:
@@ -334,6 +371,10 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
                             submit_date=submit_date
                         )
                         if retry_res.get("status") == 200:
+                            try:
+                                save_daily_schedule(base_date, hid, (wo_info.get("title") if wo_info else f"WO #{hid}"), order_conf)
+                            except Exception:
+                                pass
                             if submit_date:
                                 print(f"\n [🏆] SUKSES FINALISASI! Terkirim ke Kares (Status: WAIT KARES).")
                             else:
@@ -413,12 +454,13 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
         print(" [1] Auto-Fill Cepat (Set Semua Pilihan Ganda 'Normal / Baik / Ya')")
         print(" [2] Export Form ke Berkas Excel (.xlsx) untuk Diedit Manual")
         print(" [3] Import Isian dari Excel (.xlsx) & Kirim ke Server KAI")
-        print(" [4] Export Form ke Berkas CSV (.csv)")
-        print(" [5] Tampilkan Daftar Seluruh Butir & Status Keterisian")
+        print(" [4] Upload 3 Foto Perawatan Langsung (0%, 50%, 100%) ke WO Ini")
+        print(" [5] Export Form ke Berkas CSV (.csv)")
+        print(" [6] Tampilkan Daftar Seluruh Butir & Status Keterisian")
         print(" [0] Kembali ke Menu Utama")
         print("-" * 70)
         
-        sub_pilihan = input(" Masukkan pilihan [0-5]: ").strip()
+        sub_pilihan = input(" Masukkan pilihan [0-6]: ").strip()
         
         if sub_pilihan == "1":
             print("\n MENYIAPKAN DATA AUTO-FILL 'NORMAL / BAIK / YA' ...")
@@ -503,6 +545,105 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
             input("\n Tekan Enter untuk melanjutkan...")
 
         elif sub_pilihan == "4":
+            # Menu Langsung Upload 3 Foto ke WO ini
+            default_photo_folder = r"Z:\7.IMO\5. IMO 2025\1. PERAWATAN\FOTO\5. Mei\03_export_foto\BTP BD\CATUDAYA\BTT"
+            if not Path(default_photo_folder).exists():
+                default_photo_folder = r"D:\Dika\Project\OCR-FOTO-P3STE\04_photos_edited"
+
+            print("\n UPLOAD FOTO DOKUMENTASI KE WO INI")
+            print(" Tips: Folder bisa langsung berisi '0.jpg', '50.jpg', '100.jpg' atau nama berlabel aset.")
+            f_inp = input(f" Masukkan folder foto [{default_photo_folder}]: ").strip().strip('"\'')
+            final_folder = f_inp if f_inp else default_photo_folder
+            p_folder = Path(final_folder)
+
+            if not p_folder.exists():
+                print(f" [!] Folder tidak ditemukan: {final_folder}")
+                input("\n Tekan Enter untuk melanjutkan...")
+                continue
+
+            print(f"\n [*] Memindai aset untuk WO #{hid}...")
+            target_funclocs = raw_funclocs if raw_funclocs else [{"id": it.get("funcloc")} for it in flat_items if it.get("funcloc")]
+            seen_fl = set()
+            unique_fl = []
+            for tf in target_funclocs:
+                f_id = tf.get("id") or tf.get("funcloc")
+                if f_id and f_id not in seen_fl:
+                    seen_fl.add(f_id)
+                    unique_fl.append(tf)
+
+            if not unique_fl:
+                unique_fl = [{"id": f"ASET_{hid}", "desc": wo_title}]
+
+            print(f" Ditemukan {len(unique_fl)} target aset.\n")
+            print(" PILIHAN METODE UPLOAD FOTO:")
+            print(" [1] Upload Sekaligus Ketiga Foto (0%, 50%, 100%) ke Semua Aset")
+            print(" [2] Upload Foto per Progress Tertentu (Pilih 0%, 50%, atau 100% saja)")
+            print(" [0] Batal")
+            metode = input(" Masukkan pilihan [1/2/0] default [1]: ").strip()
+
+            if metode == "0":
+                continue
+
+            selected_progress = [0, 50, 100]
+            if metode == "2":
+                prog_choice = input(" Pilih progress yang ingin diunggah [0 / 50 / 100]: ").strip()
+                if prog_choice in ["0", "50", "100"]:
+                    selected_progress = [int(prog_choice)]
+                else:
+                    print(" [!] Pilihan tidak valid. Menggunakan semua progress (0, 50, 100).")
+
+            # Bangun image_kegiatan payload dengan Base64
+            import base64
+            images_payload = []
+            print("\n HASIL PENCOCOKAN FOTO:")
+            print("-" * 70)
+            for u in unique_fl:
+                u_id = u.get("id") or u.get("funcloc")
+                u_desc = u.get("desc") or wo_title
+                matched_p = match_photos_for_asset(u_id, u_desc, str(p_folder))
+
+                print(f" Aset [{u_id}] - {u_desc}:")
+                for prog in selected_progress:
+                    key = f"{prog}%"
+                    img_file = matched_p.get(key)
+                    if img_file and img_file.exists():
+                        print(f"   ├─ [{key:>4s}] : {img_file.name} ({img_file.stat().st_size // 1024} KB)")
+                        try:
+                            with open(img_file, "rb") as bf:
+                                b64_str = base64.b64encode(bf.read()).decode("utf-8")
+                            images_payload.append({
+                                "image": b64_str,
+                                "progress": prog,
+                                "funcloc": u_id
+                            })
+                        except Exception as e:
+                            print(f"   [!] Gagal membaca berkas: {e}")
+                    else:
+                        print(f"   ├─ [{key:>4s}] : ❌ Tidak Ditemukan")
+                print()
+
+            if not images_payload:
+                print(" [!] Tidak ada file foto yang cocok untuk diunggah.")
+                input("\n Tekan Enter untuk melanjutkan...")
+                continue
+
+            konf_up = input(f" Kirim {len(images_payload)} foto dokumentasi ke server KAI sekarang? [Y/N]: ").strip().upper()
+            if konf_up == 'Y':
+                print(f"\n [*] Mengunggah foto ke https://api.kai.id/p3ste/checklist/save ...")
+                user_nipp = str(client.user_data.get("nipp") or "72347") if client.user_data else "72347"
+                up_res = client.save_checklist(
+                    checklist_header_id=hid,
+                    checklist_items=[],
+                    image_kegiatan=images_payload,
+                    pnc=[user_nipp]
+                )
+                if up_res.get("status") == 200:
+                    print(f"\n [🏆] BERHASIL! {len(images_payload)} foto dokumentasi terkirim ke server P3-STE!")
+                else:
+                    print(f"\n [!] Gagal upload foto: {up_res.get('message')}")
+            input("\n Tekan Enter untuk melanjutkan...")
+
+        elif sub_pilihan == "5":
             default_csv = f"WO_{hid}_form_checklist.csv"
             csv_name = input(f" Masukkan nama file CSV [{default_csv}]: ").strip().strip('"\'')
             final_csv = csv_name if csv_name else default_csv
@@ -513,7 +654,7 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
                 print(f" [!] Gagal ekspor CSV: {e}")
             input("\n Tekan Enter untuk melanjutkan...")
 
-        elif sub_pilihan == "5":
+        elif sub_pilihan == "6":
             clear_screen()
             print_banner()
             print(f" RINCIAN BUTIR FORM CHECKLIST WO #{hid}")
@@ -585,14 +726,15 @@ def main():
         print(" [1] Login Akun P3-STE (NIPP & Password / Simpan ke .env)")
         print(" [2] Lihat Daftar Lembar Perawatan (Tugas / WO Aktif)")
         print(" [3] Rincian Butir Checklist & Aset dalam Lembar Perawatan")
-        print(" [4] PENGISIAN FORM CHECKLIST WORK ORDER (Auto-Fill / Dari Excel)")
+        print(" [4] PENGISIAN FORM CHECKLIST WORK ORDER (Auto-Fill / Dari Excel / Upload Foto)")
         print(" [5] BATCH AUTO-UPLOAD 3 FOTO (0%, 50%, 100%) per Aset Sekaligus")
-        print(" [6] Diagnostik Koneksi Server KAI")
-        print(" [7] Ganti Akun / Logout")
+        print(" [6] Jadwal Kerja Harian & Tracker Jam Perawatan (Anti-Bentrok SAP)")
+        print(" [7] Diagnostik Koneksi Server KAI")
+        print(" [8] Ganti Akun / Logout")
         print(" [0] Keluar")
         print("-" * 70)
         
-        pilihan = input(" Masukkan pilihan [0-7]: ").strip()
+        pilihan = input(" Masukkan pilihan [0-8]: ").strip()
         
         if pilihan == "1":
             clear_screen()
@@ -918,6 +1060,37 @@ def main():
         elif pilihan == "6":
             clear_screen()
             print_banner()
+            print(" JADWAL KERJA HARIAN & TRACKER JAM PERAWATAN (ANTI-BENTROK SAP)")
+            print("-" * 70)
+            from p3ste_client import load_daily_schedule, get_next_available_time
+            sched = load_daily_schedule()
+            
+            if not sched:
+                print(" [i] Belum ada jadwal aset yang tersimpan di tracker lokal.")
+                print("     Jadwal akan otomatis tercatat setiap kali Anda menyimpan WO di Menu [4].")
+            else:
+                for dt_key in sorted(sched.keys(), reverse=True):
+                    day_items = sched[dt_key]
+                    next_t, last_t = get_next_available_time(dt_key)
+                    print(f"\n 📅 TANGGAL: {dt_key} (Total: {len(day_items)} Sesi Aset)")
+                    print(" " + "-" * 66)
+                    for idx, s in enumerate(day_items, 1):
+                        st_short = str(s.get('start', ''))[11:16]
+                        et_short = str(s.get('end', ''))[11:16]
+                        dur = s.get('duration', 15)
+                        fl = s.get('funcloc', '-')
+                        wo_id = s.get('wo_id', '-')
+                        title = s.get('wo_title', '-')[:30]
+                        print(f"  {idx:2d}. [{st_short} - {et_short}] ({dur:2d} mnt) | Aset: {fl:<10s} | WO #{wo_id:<6s} ({title})")
+                    print(" " + "-" * 66)
+                    print(f"  👉 Pekerjaan terakhir selesai pukul: {last_t}")
+                    print(f"  👉 Rekomendasi jam WO berikutnya   : {next_t} (Anti-Bentrok di SAP)")
+
+            input("\n Tekan Enter untuk kembali ke menu...")
+
+        elif pilihan == "7":
+            clear_screen()
+            print_banner()
             print(" DIAGNOSTIK KONEKSI SERVER KAI")
             print("-" * 70)
             print(" 1. Ping domain api.kai.id ...")
@@ -932,7 +1105,7 @@ def main():
                 print(f"    [!] Error koneksi: {e}")
             input("\n Tekan Enter untuk melanjutkan...")
 
-        elif pilihan == "7":
+        elif pilihan == "8":
             client.logout()
             print("\n [+] Berhasil logout dan sesi telah dibersihkan.")
             input(" Tekan Enter untuk melanjutkan...")

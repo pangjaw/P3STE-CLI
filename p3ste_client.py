@@ -339,9 +339,10 @@ class P3SteClient:
 
     def save_checklist(self, checklist_header_id, checklist_items, start_time=None, 
                        longitude="106.8", latitude="-6.2", evaluation=None,
-                       order_confirmation=None, ppka=None, pnc=None, submit_date=None):
+                       order_confirmation=None, ppka=None, pnc=None, submit_date=None,
+                       image_kegiatan=None):
         """
-        Menyimpan butir isian checklist, evaluasi, order confirmation (jam), ppka, pnc, dan submit_date.
+        Menyimpan butir isian checklist, evaluasi, order confirmation (jam), ppka, pnc, submit_date, dan image_kegiatan (foto 0, 50, 100%).
         """
         if not start_time:
             from datetime import datetime
@@ -392,7 +393,10 @@ class P3SteClient:
         if submit_date:
             payload["submit_date"] = str(submit_date)
 
-        resp = self.request_with_retry("POST", f"{BASE_URL}/checklist/save", json=payload, timeout=30)
+        if image_kegiatan:
+            payload["image_kegiatan"] = image_kegiatan
+
+        resp = self.request_with_retry("POST", f"{BASE_URL}/checklist/save", json=payload, timeout=45)
         return resp.json()
 
     def upload_foto_aset(self, endpoint_url, fields, files):
@@ -443,3 +447,74 @@ def generate_order_confirmation(funcloc_list, base_date_str="2026-10-20", start_
         cur_time = t_end + timedelta(minutes=1)
         
     return order_conf
+
+def load_daily_schedule():
+    """
+    Memuat tracker riwayat jam yang sudah terisi per tanggal (daily_schedule.json)
+    """
+    import json
+    from pathlib import Path
+    sched_file = Path("daily_schedule.json")
+    if sched_file.exists():
+        try:
+            with open(sched_file, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+    return {}
+
+def save_daily_schedule(date_str, wo_id, wo_title, order_conf_items):
+    """
+    Menyimpan atau memperbarui riwayat jam kerja yang terisi pada tanggal tertentu
+    """
+    import json
+    from pathlib import Path
+    sched = load_daily_schedule()
+    d_key = str(date_str)[:10]
+    if d_key not in sched:
+        sched[d_key] = []
+        
+    # Hapus entri lama untuk WO yang sama jika ada update
+    sched[d_key] = [item for item in sched[d_key] if str(item.get("wo_id")) != str(wo_id)]
+    
+    for oc in order_conf_items:
+        sched[d_key].append({
+            "wo_id": str(wo_id),
+            "wo_title": wo_title,
+            "funcloc": oc.get("funcloc"),
+            "start": oc.get("actual_start_date"),
+            "end": oc.get("actual_end_date"),
+            "duration": oc.get("waktu_pekerjaan")
+        })
+        
+    # Urutkan berdasarkan waktu mulai
+    sched[d_key].sort(key=lambda x: str(x.get("start", "")))
+    
+    with open("daily_schedule.json", "w", encoding="utf-8") as f:
+        json.dump(sched, f, indent=2)
+
+def get_next_available_time(date_str):
+    """
+    Menghitung jam rekomendasi berikutnya dari daily_schedule.json (format 'HH:MM')
+    """
+    from datetime import datetime, timedelta
+    sched = load_daily_schedule()
+    d_key = str(date_str)[:10]
+    items = sched.get(d_key, [])
+    if not items:
+        return "08:00", None
+        
+    last_end = items[-1].get("end")
+    if not last_end:
+        return "08:00", None
+        
+    try:
+        dt_end = datetime.strptime(last_end, "%Y-%m-%d %H:%M:%S")
+        # Berikan jeda 2 menit atau sesudah istirahat siang jika mendekati 12:00
+        if 11 <= dt_end.hour < 13:
+            dt_next = dt_end.replace(hour=13, minute=0, second=0)
+        else:
+            dt_next = dt_end + timedelta(minutes=2)
+        return dt_next.strftime("%H:%M"), dt_end.strftime("%H:%M")
+    except Exception:
+        return "08:00", None
