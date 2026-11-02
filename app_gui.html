@@ -39,10 +39,10 @@
   </header>
 
   <!-- Main Container -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-    <!-- Left Column (4 cols): WO List & Schedule Tracker -->
-    <div class="lg:col-span-4 space-y-6">
+    <!-- Left Column (4 cols): WO List & Schedule Tracker (Sticky Sidebar) -->
+    <div class="lg:col-span-4 space-y-6 lg:sticky lg:top-16">
 
       <!-- Work Order Selector -->
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-sm space-y-3">
@@ -136,20 +136,20 @@
           <button id="btn-tab-3" onclick="setTab(3)" class="tab-btn px-4 py-2 rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-white">📝 Evaluasi & PPKA</button>
         </div>
 
-        <!-- Tab 1: Checklist Items -->
+        <!-- Tab 1: Checklist Items (Full View, Natural Page Scroll) -->
         <div id="tab-1" class="tab-pane p-5 space-y-3">
-          <div class="border border-slate-700 rounded-xl overflow-hidden custom-scroll max-h-[350px] overflow-y-auto">
+          <div class="border border-slate-700 rounded-xl overflow-hidden shadow-sm">
             <table class="w-full text-left text-xs">
-              <thead class="bg-slate-900 text-slate-300 text-[11px] sticky top-0 border-b border-slate-700">
+              <thead class="bg-slate-900 text-slate-300 text-[11px] sticky top-14 z-20 border-b border-slate-700 shadow-sm">
                 <tr>
-                  <th class="py-2 px-3 w-10 text-center">No</th>
-                  <th class="py-2 px-3 w-28">Funcloc</th>
-                  <th class="py-2 px-3">Item Pemeriksaan</th>
-                  <th class="py-2 px-3 w-36">Standar Acuan</th>
-                  <th class="py-2 px-3 w-32 text-center">Hasil (Input)</th>
+                  <th class="py-2.5 px-3 w-10 text-center">No</th>
+                  <th class="py-2.5 px-3 w-28">Funcloc</th>
+                  <th class="py-2.5 px-3">Item Pemeriksaan</th>
+                  <th class="py-2.5 px-3 w-40">Standar Acuan</th>
+                  <th class="py-2.5 px-3 w-36 text-center">Hasil (Input)</th>
                 </tr>
               </thead>
-              <tbody id="checklist-body" class="divide-y divide-slate-800">
+              <tbody id="checklist-body" class="divide-y divide-slate-800 bg-slate-900/40">
                 <!-- Injected via JS -->
               </tbody>
             </table>
@@ -391,23 +391,39 @@
       const tbody = document.getElementById('checklist-body');
       tbody.innerHTML = '';
       currentItems.forEach((it, idx) => {
-        if (!it.result_type) return;
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-slate-800/40 transition';
+        if (!it.result_type) {
+          tr.className = 'bg-slate-800/80 font-bold border-t border-slate-700 text-blue-300';
+          tr.innerHTML = `
+            <td colspan="5" class="py-2.5 px-3">
+              <span class="text-orange-400 font-mono mr-2">▶</span> ${it.item_care || 'BAGIAN PEMERIKSAAN'}
+              ${it.funcloc ? `<span class="ml-2 px-2 py-0.5 rounded text-[10px] bg-blue-950/80 border border-blue-500/40 text-blue-300 font-mono">${it.funcloc}</span>` : ''}
+            </td>
+          `;
+          tbody.appendChild(tr);
+          return;
+        }
+
+        tr.className = 'hover:bg-slate-800/50 transition';
         tr.innerHTML = `
-          <td class="py-2 px-3 text-center text-slate-500">${idx + 1}</td>
-          <td class="py-2 px-3 font-mono text-blue-400">${it.funcloc || '-'}</td>
-          <td class="py-2 px-3 text-slate-200">${it.item_care || '-'}</td>
-          <td class="py-2 px-3 text-slate-400 italic">${it.reference || '-'}</td>
-          <td class="py-2 px-3 text-center">
+          <td class="py-2.5 px-3 text-center text-slate-500 font-mono">${idx + 1}</td>
+          <td class="py-2.5 px-3 font-mono text-blue-400 font-semibold">${it.funcloc || '-'}</td>
+          <td class="py-2.5 px-3 text-slate-200 leading-relaxed">${it.item_care || '-'}</td>
+          <td class="py-2.5 px-3 text-slate-400 italic text-[11px]">${it.reference || '-'}</td>
+          <td class="py-2.5 px-3 text-center">
             ${it.result_type === 'ryt' ? `
-              <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-xs text-white">
-                <option value="Ya" ${it.current_result === 'Ya' ? 'selected' : ''}>Ya</option>
+              <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-medium focus:border-orange-500">
+                <option value="Ya" ${it.current_result === 'Ya' ? 'selected' : ''}>Ya (Normal)</option>
                 <option value="Tidak" ${it.current_result === 'Tidak' ? 'selected' : ''}>Tidak</option>
               </select>
+            ` : (it.result_type === 'rbt' ? `
+              <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-medium focus:border-orange-500">
+                <option value="Baik" ${it.current_result === 'Baik' ? 'selected' : ''}>Baik</option>
+                <option value="Rusak" ${it.current_result === 'Rusak' ? 'selected' : ''}>Rusak</option>
+              </select>
             ` : `
-              <input type="text" value="${it.current_result || '220'}" onchange="currentItems[${idx}].current_result = this.value" class="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-center text-amber-300 font-mono">
-            `}
+              <input type="text" value="${it.current_result || '220'}" onchange="currentItems[${idx}].current_result = this.value" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-center text-amber-300 font-mono font-bold focus:border-orange-500">
+            `)}
           </td>
         `;
         tbody.appendChild(tr);
