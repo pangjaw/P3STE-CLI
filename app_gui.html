@@ -373,7 +373,7 @@
                 <!-- Input Nama & Jabatan (Bisa terisi otomatis dari server atau diketik langsung jika PPKA Operasi) -->
                 <div>
                   <label class="text-slate-400 block text-[11px]">Nama Pegawai PPKA:</label>
-                  <input type="text" id="ppka-organic-name" placeholder="Nama Petugas PPKA (misal: FAJAR)..." oninput="persistCurrentKegiatanAndPPKA()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                  <input type="text" id="ppka-organic-name" placeholder="Nama Petugas PPKA..." oninput="persistCurrentKegiatanAndPPKA()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
                 </div>
                 <div>
                   <label class="text-slate-400 block text-[11px]">Jabatan / Dinas:</label>
@@ -1228,6 +1228,9 @@
             if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = ppkaData.email || '-';
           } else {
             const nippVal = ppkaData.nipp || '';
+            if (nippVal !== '49508' && ppkaData.name === 'FAJAR') {
+              ppkaData.name = '';
+            }
             if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = nippVal;
             if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = ppkaData.name || '';
             if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = ppkaData.position || 'PPKA Stasiun';
@@ -2483,11 +2486,19 @@
 
     function getKnownPPKAMap() {
       try {
-        return JSON.parse(localStorage.getItem('p3ste_known_ppka_map')) || {
-          "49508": { "name": "FAJAR", "position": "PPKA Stasiun" }
-        };
+        const raw = localStorage.getItem('p3ste_known_ppka_map');
+        const map = raw ? JSON.parse(raw) : {};
+        if (map && typeof map === 'object') {
+          // Bersihkan data keliru jika NIPP 60700 sempat tersimpan otomatis sebagai FAJAR
+          if (map["60700"] && map["60700"].name === "FAJAR") {
+            delete map["60700"];
+            localStorage.setItem('p3ste_known_ppka_map', JSON.stringify(map));
+          }
+          return map;
+        }
+        return {};
       } catch (e) {
-        return { "49508": { "name": "FAJAR", "position": "PPKA Stasiun" } };
+        return {};
       }
     }
 
@@ -2506,14 +2517,21 @@
     function onPPKANippInput() {
       const nipp = (document.getElementById('ppka-nipp')?.value || '').trim();
       const map = getKnownPPKAMap();
-      if (map[nipp]) {
+      const displayEl = document.getElementById('ppka-name-display');
+      confirmedPPKAData = null;
+
+      if (nipp && map[nipp]) {
         const item = map[nipp];
         if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = item.name;
-        if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = item.position;
-        const displayEl = document.getElementById('ppka-name-display');
+        if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = item.position || 'PPKA Stasiun';
         if (displayEl) {
-          displayEl.innerHTML = `<span class="text-emerald-400 font-bold">✓ ${item.name}</span> <span class="text-slate-400 text-[10px]">(${item.position})</span>`;
+          displayEl.innerHTML = `<span class="text-emerald-400 font-bold">✓ ${item.name}</span> <span class="text-slate-400 text-[10px]">(${item.position || 'PPKA Stasiun'})</span>`;
         }
+      } else {
+        // PENTING: Kosongkan nama & display jika NIPP belum terdaftar agar nama NIPP sebelumnya TIDAK bocor!
+        if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = '';
+        if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = 'PPKA Stasiun';
+        if (displayEl) displayEl.innerHTML = '';
       }
       persistCurrentKegiatanAndPPKA();
     }
@@ -2542,12 +2560,12 @@
           };
         } else {
           const nippVal = (document.getElementById('ppka-nipp')?.value || '').trim();
-          const nameVal = (document.getElementById('ppka-organic-name')?.value || '').trim() || (confirmedPPKAData?.name || (nippVal ? `PPKA ${nippVal}` : ''));
-          const posVal = (document.getElementById('ppka-organic-position')?.value || '').trim() || (confirmedPPKAData?.position || 'PPKA Stasiun');
+          const nameVal = (document.getElementById('ppka-organic-name')?.value || '').trim();
+          const posVal = (document.getElementById('ppka-organic-position')?.value || '').trim() || 'PPKA Stasiun';
           ppkaPayload = {
             type: 'organic',
             nipp: nippVal,
-            name: nameVal,
+            name: nameVal || (nippVal ? `PPKA ${nippVal}` : ''),
             position: posVal
           };
           if (nippVal && nameVal) {
@@ -2569,14 +2587,6 @@
         return;
       }
 
-      // Cek memori lokal terlebih dahulu (seperti 49508 Fajar)
-      const map = getKnownPPKAMap();
-      if (map[nipp]) {
-        const item = map[nipp];
-        if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = item.name;
-        if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = item.position;
-      }
-
       if (displayEl) {
         displayEl.innerHTML = '<span class="text-amber-400 font-semibold animate-pulse">⏳ Memverifikasi ke database KAI...</span>';
       }
@@ -2585,39 +2595,51 @@
       try {
         const res = await fetch(`/api/ppka/confirm?nipp=${encodeURIComponent(nipp)}`);
         const data = await res.json();
-        if (res.ok && data.found && data.data) {
+        if (res.ok && data.found && data.data && data.data.name) {
+          // 1. Ditemukan langsung di server KAI (misal staf Sintelis / personil resmi)
           confirmedPPKAData = data.data;
           if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = data.data.name;
           if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = data.data.position || 'PPKA Stasiun';
-          saveKnownPPKA(nipp, data.data.name, data.data.position);
+          saveKnownPPKA(nipp, data.data.name, data.data.position || 'PPKA Stasiun');
           if (displayEl) {
             displayEl.innerHTML = `
-              <span class="text-emerald-400 font-bold">✓ Terverifikasi: ${data.data.name}</span>
+              <span class="text-emerald-400 font-bold">✓ Terverifikasi Server: ${data.data.name}</span>
               <span class="text-slate-400 text-[10px] block">${data.data.position || 'PPKA Stasiun'}</span>
             `;
           }
           log(`[PPKA] Terkonfirmasi dari server: ${data.data.name} (${data.data.position})`);
         } else {
-          // NIPP PPKA Operasi Stasiun yang tidak terdaftar di daftar Sintelis
-          const currentName = document.getElementById('ppka-organic-name')?.value || (map[nipp]?.name || '');
-          if (currentName) {
+          // 2. Tidak ditemukan di database personil server KAI (PPKA berasal dari Unit Operasi)
+          const map = getKnownPPKAMap();
+          const savedItem = map[nipp];
+          const typedName = (document.getElementById('ppka-organic-name')?.value || '').trim();
+          const finalName = typedName || (savedItem?.name || '');
+
+          if (finalName) {
+            if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = finalName;
             if (displayEl) {
-              displayEl.innerHTML = `<span class="text-emerald-400 font-semibold">✓ ${currentName} (PPKA Stasiun)</span>`;
+              displayEl.innerHTML = `
+                <span class="text-emerald-400 font-semibold">✓ ${finalName} (Tersimpan)</span>
+                <span class="text-slate-400 text-[10px] block">PPKA Operasi Stasiun</span>
+              `;
             }
+            saveKnownPPKA(nipp, finalName, document.getElementById('ppka-organic-position')?.value || 'PPKA Stasiun');
+            log(`[PPKA] NIPP ${nipp}: ${finalName} (PPKA Stasiun).`);
           } else {
+            // Belum ada nama untuk NIPP ini -> kosongkan dan minta input nama manual
+            if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = '';
             if (displayEl) {
-              displayEl.innerHTML = `<span class="text-blue-400 text-[10px]">ℹ️ NIPP Operasi Stasiun. Silakan isi nama PPKA di kotak bawah.</span>`;
+              displayEl.innerHTML = `<span class="text-amber-400 text-[11px] block font-medium">⚠️ NIPP ${nipp} tidak ditemukan di server (PPKA Stasiun Operasi). Silakan ketik Nama Petugas di kotak bawah:</span>`;
             }
             document.getElementById('ppka-organic-name')?.focus();
+            log(`[PPKA] NIPP ${nipp} tidak ada di database server. Silakan masukkan nama petugas secara manual.`);
           }
-          log(`[PPKA] NIPP ${nipp}: PPKA Operasional Stasiun.`);
         }
       } catch (err) {
-        const currentName = document.getElementById('ppka-organic-name')?.value || (map[nipp]?.name || '');
-        if (displayEl) {
-          displayEl.innerHTML = currentName 
-            ? `<span class="text-emerald-400 font-semibold">✓ ${currentName}</span>` 
-            : `<span class="text-slate-400 text-[10px]">Silakan isi Nama Pegawai PPKA di bawah.</span>`;
+        log(`[PPKA] Error verifikasi server: ${err.message}`);
+        const typedName = (document.getElementById('ppka-organic-name')?.value || '').trim();
+        if (typedName && displayEl) {
+          displayEl.innerHTML = `<span class="text-emerald-400 font-semibold">✓ ${typedName}</span>`;
         }
       } finally {
         if (btn) btn.disabled = false;

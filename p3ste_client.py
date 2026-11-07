@@ -382,8 +382,6 @@ class P3SteClient:
                 if r.status_code == 200:
                     data = r.json().get("content", {}).get("data", [])
                     match = next((u for u in data if str(u.get("nipp")) == target_nipp), None)
-                    if not match and data:
-                        match = data[0]
                     if match:
                         return {
                             "nipp": str(match.get("nipp")),
