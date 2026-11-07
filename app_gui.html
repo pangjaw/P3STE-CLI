@@ -109,8 +109,23 @@
     <!-- Right Column (8 cols): Active WO Workspace -->
     <div class="lg:col-span-8 space-y-6">
 
-      <!-- Active WO Card -->
-      <div class="bg-slate-800 border border-slate-700 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+      <!-- Empty State Placeholder (Tampil saat belum ada WO yang dipilih) -->
+      <div id="empty-wo-placeholder" class="bg-slate-800 border border-slate-700/80 rounded-2xl p-12 text-center flex flex-col items-center justify-center min-h-[460px] shadow-sm">
+        <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center text-3xl mb-4 shadow-inner">
+          📋
+        </div>
+        <h3 class="text-base font-bold text-white mb-2">Belum Ada Lembar Perawatan yang Dipilih</h3>
+        <p class="text-xs text-slate-400 max-w-md leading-relaxed mb-6">
+          Silakan klik salah satu Lembar Perawatan (WO) dari daftar di sebelah kiri untuk melihat rincian butir form, mengunggah dokumentasi foto, atau mengisi checklist.
+        </p>
+        <div class="inline-flex items-center gap-2 text-xs text-slate-300 bg-slate-900/80 border border-slate-700 px-4 py-2 rounded-xl">
+          <span class="text-orange-400 font-bold">👈</span>
+          <span>Pilih lembar perawatan pada kolom kiri</span>
+        </div>
+      </div>
+
+      <!-- Active WO Card (Tersembunyi hingga user memilih WO) -->
+      <div id="active-wo-container" class="bg-slate-800 border border-slate-700 rounded-2xl shadow-sm overflow-hidden flex flex-col hidden">
         
         <!-- Header Info -->
         <div class="p-5 border-b border-slate-700 bg-slate-900/40 flex flex-wrap items-center justify-between gap-3">
@@ -347,14 +362,13 @@
   </div>
 
   <script>
-    let activeHid = "910530";
-    let activeTitle = "PERAWATAN CATU DAYA 1 BULANAN";
+    let activeHid = null;
+    let activeTitle = null;
     let currentItems = [];
 
     async function init() {
       await loadUserStatus();
       await loadWOs();
-      await loadActiveWODetail(activeHid);
       await loadSchedule();
     }
 
@@ -435,7 +449,7 @@
 
         items.forEach(w => {
           const hid = w.checklist_header_id || w.id;
-          const isAct = String(hid) === String(activeHid);
+          const isAct = activeHid && String(hid) === String(activeHid);
           const rawStatus = (w.status_checklist || 'new').toLowerCase();
           
           let statusBadgeClass = 'bg-slate-800 text-slate-300';
@@ -445,7 +459,13 @@
 
           const div = document.createElement('div');
           div.className = `p-2.5 rounded-xl border cursor-pointer transition ${isAct ? 'bg-orange-950/40 border-orange-500/60 shadow-sm' : 'bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40'}`;
-          div.onclick = () => selectWO(hid, w.title, w.checklist, rawStatus);
+          div.onclick = () => {
+            document.querySelectorAll('#wo-list > div').forEach(el => {
+              el.className = 'p-2.5 rounded-xl border cursor-pointer transition bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40';
+            });
+            div.className = 'p-2.5 rounded-xl border cursor-pointer transition bg-orange-950/40 border-orange-500/60 shadow-sm';
+            selectWO(hid, w.title, w.checklist, rawStatus);
+          };
           div.innerHTML = `
             <div class="flex items-center justify-between">
               <span class="font-bold text-white text-xs">${w.checklist || 'WO #' + hid}</span>
@@ -467,6 +487,13 @@
     async function selectWO(hid, title, no, status = 'process') {
       activeHid = String(hid);
       activeTitle = title;
+
+      // Sembunyikan empty state placeholder, tampilkan form aktif
+      const emptyEl = document.getElementById('empty-wo-placeholder');
+      const activeEl = document.getElementById('active-wo-container');
+      if (emptyEl) emptyEl.classList.add('hidden');
+      if (activeEl) activeEl.classList.remove('hidden');
+
       document.getElementById('active-wo-title').innerText = no || `WO #${hid}`;
       document.getElementById('active-wo-desc').innerHTML = `${title} • Header ID: <span class="font-mono text-slate-200">${hid}</span>`;
       
@@ -554,6 +581,10 @@
     }
 
     function autoFillForm() {
+      if (!activeHid || currentItems.length === 0) {
+        alert('Pilih Work Order terlebih dahulu.');
+        return;
+      }
       currentItems.forEach(it => {
         if (it.result_type === 'ryt') it.current_result = 'Ya';
         if (it.result_type === 'rbt') it.current_result = 'Baik';
@@ -908,6 +939,10 @@
     });
 
     async function executeUploadPhotos() {
+      if (!activeHid) {
+        alert('Pilih Work Order terlebih dahulu.');
+        return;
+      }
       const folderInput = document.getElementById('photo-folder-input');
       const folder = (folderInput ? folderInput.value : '').trim();
       log(`Mengirim foto dari: ${folder} ...`);
@@ -936,6 +971,10 @@
     }
 
     async function saveChecklist(type) {
+      if (!activeHid) {
+        alert('Pilih Work Order terlebih dahulu.');
+        return;
+      }
       const isFinal = type === 'final';
       const itemsPayload = currentItems.map(it => ({ id: it.item_id, result: it.current_result || 'Ya' }));
       const evaluation = {
@@ -999,6 +1038,9 @@
 
     function refreshData() {
       init();
+      if (activeHid) {
+        loadActiveWODetail(activeHid);
+      }
     }
 
     window.onload = init;
