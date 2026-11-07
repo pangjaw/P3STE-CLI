@@ -1825,7 +1825,7 @@
                   <span class="text-slate-300 font-mono truncate max-w-[120px]" title="${photo.filename}">${photo.filename}</span>
                   <div class="flex items-center gap-1 flex-shrink-0">
                     <button onclick="chooseSinglePhoto('${asset.id}', ${prog})" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded text-[10px]" title="Pilih berkas dari dialog">Ganti</button>
-                    ${!isServer ? `<button onclick="deleteSinglePhoto('${asset.id}', ${prog})" class="px-1.5 py-0.5 bg-rose-950/80 hover:bg-rose-800 text-rose-300 rounded text-[10px]" title="Hapus foto ini">✕</button>` : ''}
+                    <button onclick="deleteSinglePhoto('${asset.id}', ${prog})" class="px-1.5 py-0.5 bg-rose-950/80 hover:bg-rose-800 text-rose-300 rounded text-[10px]" title="Kosongkan foto pada slot ini">✕</button>
                   </div>
                 </div>
               </div>
