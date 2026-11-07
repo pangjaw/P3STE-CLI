@@ -287,6 +287,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
             wo_title = data.get('wo_title', f'WO #{hid}')
             latitude = data.get('latitude', '-6.597140')
             longitude = data.get('longitude', '106.790510')
+            images = data.get('images', [])
 
             try:
                 res = client.save_checklist(
@@ -298,7 +299,8 @@ class P3SteHandler(BaseHTTPRequestHandler):
                     pnc=pnc,
                     submit_date=submit_date,
                     latitude=latitude,
-                    longitude=longitude
+                    longitude=longitude,
+                    image_kegiatan=images if images else None
                 )
                 if res.get('status') == 200 and order_conf:
                     save_daily_schedule(base_date, hid, wo_title, order_conf)

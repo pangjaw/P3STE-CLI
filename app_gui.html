@@ -865,7 +865,7 @@
                 <option value="Rusak" ${it.current_result === 'Rusak' ? 'selected' : ''}>Rusak</option>
               </select>
             ` : `
-              <input type="text" value="${it.current_result !== undefined && it.current_result !== null ? it.current_result : ''}" placeholder="${it.reference && it.reference !== '-' ? it.reference : 'Isi hasil...'}" onchange="currentItems[${idx}].current_result = this.value" class="w-32 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-center text-amber-300 font-mono font-bold focus:border-orange-500">
+              <input type="text" value="${it.current_result !== undefined && it.current_result !== null ? it.current_result : ''}" placeholder="${it.reference && it.reference !== '-' ? it.reference : 'Isi hasil...'}" oninput="currentItems[${idx}].current_result = this.value" onchange="currentItems[${idx}].current_result = this.value" class="w-32 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-center text-amber-300 font-mono font-bold focus:border-orange-500">
             `)}
           </td>
         `;
@@ -1904,7 +1904,16 @@
     }
 
     async function executeSavePayload({ isFinal, orderConf, selectedPNC, lat, lon }) {
-      const itemsPayload = currentItems.map(it => ({ id: it.item_id, result: it.current_result || 'Ya' }));
+      const itemsPayload = currentItems
+        .filter(it => it.result_type)
+        .map(it => ({
+          id: it.item_id,
+          funcloc: it.funcloc,
+          result: (it.current_result !== undefined && it.current_result !== null && it.current_result !== '')
+            ? String(it.current_result)
+            : (it.result_type === 'ryt' ? 'Ya' : (it.result_type === 'rbt' ? 'Baik' : (it.reference && it.reference !== '-' ? it.reference : '-')))
+        }));
+
       const evaluation = {
         result: document.getElementById('kegiatan-res')?.value || 'baik',
         change_component: document.getElementById('kegiatan-comp')?.value || '-',
@@ -1916,7 +1925,14 @@
       const latSubmit = lat || document.getElementById('gps-latitude')?.value || '-6.597140';
       const lonSubmit = lon || document.getElementById('gps-longitude')?.value || '106.790510';
 
-      log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI KE KARES' : 'DRAFT'}) ...`);
+      const localPhotos = Object.values(assetPhotosState).filter(p => p.source === 'local' && p.b64);
+      const imagesPayload = localPhotos.map(p => ({
+        funcloc: p.funcloc,
+        progress: p.progress,
+        image: p.b64
+      }));
+
+      log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI KE KARES' : 'DRAFT'}) : ${itemsPayload.length} butir form, ${imagesPayload.length} foto baru ...`);
       try {
         const res = await fetch('/api/save-checklist', {
           method: 'POST',
@@ -1932,19 +1948,27 @@
             base_date: activeDate || new Date().toISOString().split('T')[0],
             wo_title: activeTitle,
             latitude: latSubmit,
-            longitude: lonSubmit
+            longitude: lonSubmit,
+            images: imagesPayload
           })
         });
         const d = await res.json();
         if (d.status === 200) {
           log(`[🏆] SUKSES! Lembar Perawatan WO #${activeHid} tersimpan di server KAI.`);
+          if (imagesPayload.length > 0) {
+            localPhotos.forEach(p => {
+              p.source = 'server';
+            });
+            renderAssetPhotoGrid();
+          }
           if (isFinal) {
             alert(`BERHASIL!\nLembar Perawatan WO #${activeHid} telah dikirim final ke Kares.\nWaktu pekerjaan & personil telah tercatat.`);
             closeFinalConfirmationModal();
             await loadWOs();
             await loadActiveWODetail(activeHid);
           } else {
-            alert(`[DRAFT TERSIMPAN]\nButir isian & Personil untuk WO #${activeHid} berhasil disimpan sebagai Draft.`);
+            alert(`[DRAFT TERSIMPAN]\n${itemsPayload.length} butir form & ${imagesPayload.length} foto untuk WO #${activeHid} berhasil disimpan sebagai Draft di server KAI.`);
+            await loadActiveWODetail(activeHid);
           }
         } else {
           log(`[!] Gagal simpan: ${d.message}`);
