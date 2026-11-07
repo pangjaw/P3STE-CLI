@@ -10,6 +10,50 @@ import checklist_form
 
 PORT = 8765
 client = P3SteClient()
+ACCOUNTS_FILE = Path("accounts.json")
+
+def load_accounts():
+    if ACCOUNTS_FILE.exists():
+        try:
+            return json.loads(ACCOUNTS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {
+        "active_nipp": "72347",
+        "accounts": [
+            {"nipp": "72347", "name": "DIKA ARMANSYAH", "password": "123472347Akiid!", "role": "PNC"},
+            {"nipp": "75276", "name": "RAIHAN HERPIAN", "password": "@Raihanherpian01", "role": "PNC"}
+        ]
+    }
+
+def save_accounts(data):
+    ACCOUNTS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+def ensure_active_account_login():
+    accs = load_accounts()
+    active_nipp = str(accs.get("active_nipp", "72347"))
+    target = None
+    for a in accs.get("accounts", []):
+        if str(a.get("nipp")) == active_nipp:
+            target = a
+            break
+    if not target and accs.get("accounts"):
+        target = accs["accounts"][0]
+        accs["active_nipp"] = str(target["nipp"])
+        save_accounts(accs)
+    
+    if target and target.get("nipp") and target.get("password"):
+        current_nipp = str(client.user_data.get("nipp")) if client.user_data else None
+        if not client.token or current_nipp != str(target["nipp"]):
+            ok, msg = client.login(target["nipp"], target["password"])
+            if ok and client.user_data:
+                target["name"] = client.user_data.get("nama") or target.get("name")
+                save_accounts(accs)
+
+try:
+    ensure_active_account_login()
+except Exception as e:
+    print(f"[!] Warning ensure_active_account_login: {e}")
 
 class P3SteHandler(BaseHTTPRequestHandler):
     def send_json(self, data, status=200):
@@ -50,6 +94,24 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 self.send_json(res)
             except Exception as e:
                 self.send_json({'status': 500, 'message': str(e)}, status=500)
+
+        # 1c. API List Accounts (Multi-Akun Teknisi)
+        elif path == '/api/accounts':
+            accs = load_accounts()
+            active_nipp = str(accs.get("active_nipp", "72347"))
+            sanitized = []
+            for a in accs.get("accounts", []):
+                sanitized.append({
+                    "nipp": str(a.get("nipp")),
+                    "name": a.get("name", "TEKNISI"),
+                    "role": a.get("role", "PNC"),
+                    "is_active": (str(a.get("nipp")) == active_nipp)
+                })
+            self.send_json({
+                "status": 200,
+                "active_nipp": active_nipp,
+                "accounts": sanitized
+            })
 
         # 2. API List WOs
         elif path == '/api/wos':
@@ -273,6 +335,87 @@ class P3SteHandler(BaseHTTPRequestHandler):
             pwd = data.get('password')
             ok, msg = client.login(nipp, pwd)
             self.send_json({'success': ok, 'message': msg, 'user': client.user_data})
+
+        # 1b. API Switch Account
+        elif path == '/api/accounts/switch':
+            target_nipp = str(data.get("nipp", "")).strip()
+            accs = load_accounts()
+            target = next((a for a in accs.get("accounts", []) if str(a.get("nipp")) == target_nipp), None)
+            if not target:
+                self.send_json({"status": 404, "message": f"Akun NIPP {target_nipp} tidak ditemukan di sistem."}, status=404)
+                return
+            ok, msg = client.login(target["nipp"], target["password"])
+            if ok:
+                accs["active_nipp"] = target["nipp"]
+                if client.user_data and client.user_data.get("nama"):
+                    target["name"] = client.user_data.get("nama")
+                save_accounts(accs)
+                self.send_json({
+                    "status": 200,
+                    "message": f"Berhasil beralih ke akun {target.get('name')} (NIPP: {target['nipp']}).",
+                    "user": client.user_data,
+                    "active_nipp": target["nipp"]
+                })
+            else:
+                self.send_json({"status": 400, "message": f"Gagal login ke server KAI: {msg}"}, status=400)
+
+        # 1c. API Save / Add / Edit Account
+        elif path == '/api/accounts/save':
+            nipp = str(data.get("nipp", "")).strip()
+            pwd = str(data.get("password", "")).strip()
+            if not nipp or not pwd:
+                self.send_json({"status": 400, "message": "NIPP dan Password wajib diisi."}, status=400)
+                return
+            
+            # Verifikasi langsung kredensial ke server KAI
+            test_c = P3SteClient()
+            ok, msg = test_c.login(nipp, pwd)
+            if not ok:
+                self.send_json({"status": 400, "message": f"Kredensial tidak valid di server KAI: {msg}"}, status=400)
+                return
+            
+            u_name = test_c.user_data.get("nama") if test_c.user_data else (data.get("name") or "TEKNISI")
+            u_role = test_c.user_data.get("role") if test_c.user_data else "PNC"
+            
+            accs = load_accounts()
+            accounts_list = accs.get("accounts", [])
+            existing = next((a for a in accounts_list if str(a.get("nipp")) == nipp), None)
+            if existing:
+                existing["password"] = pwd
+                existing["name"] = u_name
+                existing["role"] = u_role
+            else:
+                accounts_list.append({
+                    "nipp": nipp,
+                    "password": pwd,
+                    "name": u_name,
+                    "role": u_role
+                })
+            accs["accounts"] = accounts_list
+            save_accounts(accs)
+            self.send_json({
+                "status": 200,
+                "message": f"Akun {u_name} ({nipp}) berhasil disimpan & diverifikasi oleh server KAI.",
+                "account": {"nipp": nipp, "name": u_name, "role": u_role}
+            })
+
+        # 1d. API Delete Account
+        elif path == '/api/accounts/delete':
+            del_nipp = str(data.get("nipp", "")).strip()
+            accs = load_accounts()
+            accounts_list = accs.get("accounts", [])
+            if len(accounts_list) <= 1:
+                self.send_json({"status": 400, "message": "Minimal harus ada 1 akun tersimpan."}, status=400)
+                return
+            
+            accs["accounts"] = [a for a in accounts_list if str(a.get("nipp")) != del_nipp]
+            if str(accs.get("active_nipp")) == del_nipp:
+                new_active = accs["accounts"][0]
+                accs["active_nipp"] = new_active["nipp"]
+                client.login(new_active["nipp"], new_active["password"])
+            
+            save_accounts(accs)
+            self.send_json({"status": 200, "message": f"Akun NIPP {del_nipp} berhasil dihapus."})
 
         # 2. API Save Checklist
         elif path == '/api/save-checklist':
