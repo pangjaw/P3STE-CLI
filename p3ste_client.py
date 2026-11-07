@@ -14,9 +14,15 @@ ENV_FILE = Path(__file__).parent / ".env"
 
 def load_env_credentials():
     """
-    Membaca NIPP dan Password dari file .env lokal (jika ada).
+    Membaca NIPP dan Password dari Environment Variables sistem (Vercel / Cloud)
+    atau dari file .env lokal jika ada.
     """
     creds = {}
+    if os.environ.get("P3STE_NIPP"):
+        creds["P3STE_NIPP"] = os.environ.get("P3STE_NIPP").strip()
+    if os.environ.get("P3STE_PASSWORD"):
+        creds["P3STE_PASSWORD"] = os.environ.get("P3STE_PASSWORD").strip()
+
     if ENV_FILE.exists():
         try:
             with open(ENV_FILE, "r", encoding="utf-8") as f:
