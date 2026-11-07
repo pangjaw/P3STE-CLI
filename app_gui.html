@@ -95,7 +95,12 @@
           <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
             <span>👷</span> Tim Personil (PNC)
           </h2>
-          <span id="pnc-count-badge" class="text-[10px] bg-amber-950/80 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded font-mono font-bold">1 Aktif</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-update-pnc" onclick="manualUpdatePersonil()" class="text-[10px] px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 flex items-center gap-1 transition shadow-sm" title="Ambil daftar personil terbaru dari server API KAI">
+              <span id="pnc-update-icon">🔄</span> Update
+            </button>
+            <span id="pnc-count-badge" class="text-[10px] bg-amber-950/80 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded font-mono font-bold">1 Aktif</span>
+          </div>
         </div>
         <p class="text-[11px] text-slate-400">Pilih rekan teknisi yang bertugas (otomatis tersimpan & berlaku untuk seluruh WO):</p>
 
@@ -919,7 +924,14 @@
       } catch (e) {}
     }
 
-    async function syncPNCFromAPI() {
+    async function syncPNCFromAPI(isManual = false) {
+      const btn = document.getElementById('btn-update-pnc');
+      const icon = document.getElementById('pnc-update-icon');
+      if (btn && isManual) btn.disabled = true;
+      if (icon) icon.classList.add('animate-spin');
+
+      if (isManual) log('Mengambil data personil terbaru dari server KAI (/users)...');
+
       try {
         const res = await fetch('/api/pnc-users');
         const data = await res.json();
@@ -946,10 +958,26 @@
           const merged = Array.from(existingMap.values());
           localStorage.setItem('p3ste_known_pnc', JSON.stringify(merged));
           renderPNCWidget();
+          if (isManual) {
+            log(`[🏆] BERHASIL! ${users.length} data personil resmi berhasil diperbarui dari server KAI.`);
+          }
+        } else if (isManual) {
+          log('[!] Respon server KAI tidak mengembalikan daftar personil.');
         }
       } catch (e) {
-        console.warn('Gagal sinkronisasi data personil dari server KAI:', e);
+        if (isManual) {
+          log(`[!] Gagal mengambil personil dari server: ${e.message}`);
+        } else {
+          console.warn('Gagal sinkronisasi data personil dari server KAI:', e);
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+        if (icon) icon.classList.remove('animate-spin');
       }
+    }
+
+    function manualUpdatePersonil() {
+      syncPNCFromAPI(true);
     }
 
     function renderPNCWidget() {
