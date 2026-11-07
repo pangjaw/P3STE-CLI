@@ -345,8 +345,11 @@ class P3SteClient:
         Menyimpan butir isian checklist, evaluasi, order confirmation (jam), ppka, pnc, submit_date, dan image_kegiatan (foto 0, 50, 100%).
         """
         if not start_time:
-            from datetime import datetime
-            start_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            if order_confirmation and len(order_confirmation) > 0 and order_confirmation[0].get("actual_start_date"):
+                start_time = order_confirmation[0].get("actual_start_date")
+            else:
+                from datetime import datetime
+                start_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         header_data = {
             "id": int(checklist_header_id),
@@ -403,16 +406,24 @@ class P3SteClient:
         resp = self.session.post(endpoint_url, data=fields, files=files, timeout=45)
         return resp.json()
 
-def generate_order_confirmation(funcloc_list, base_date_str="2026-10-20", start_hour=8, start_minute=0, default_duration_minutes=15):
+def generate_order_confirmation(funcloc_list, base_date_str="2026-10-20", start_hour=7, start_minute=0, default_duration_minutes=15, custom_start_time=None):
     """
     Menghasilkan list order_confirmation berurutan untuk setiap funcloc
-    (Default: 15 menit per aset).
+    (Default: mulai 07:00, 15 menit per aset).
     Contoh:
-    Aset 1: 08:00 - 08:15 (15 menit)
-    Aset 2: 08:16 - 08:31 (15 menit)
+    Aset 1: 07:00 - 07:15 (15 menit)
+    Aset 2: 07:16 - 07:31 (15 menit)
     """
     from datetime import datetime, timedelta
     
+    if custom_start_time and ":" in str(custom_start_time):
+        try:
+            sp = str(custom_start_time).strip().split(":")
+            start_hour = int(sp[0])
+            start_minute = int(sp[1])
+        except Exception:
+            pass
+
     try:
         parts = [int(p) for p in str(base_date_str).replace("/", "-").split("-") if p.isdigit()]
         if len(parts) == 3:
@@ -502,11 +513,11 @@ def get_next_available_time(date_str):
     d_key = str(date_str)[:10]
     items = sched.get(d_key, [])
     if not items:
-        return "08:00", None
+        return "07:00", None
         
     last_end = items[-1].get("end")
     if not last_end:
-        return "08:00", None
+        return "07:00", None
         
     try:
         dt_end = datetime.strptime(last_end, "%Y-%m-%d %H:%M:%S")
@@ -517,4 +528,4 @@ def get_next_available_time(date_str):
             dt_next = dt_end + timedelta(minutes=2)
         return dt_next.strftime("%H:%M"), dt_end.strftime("%H:%M")
     except Exception:
-        return "08:00", None
+        return "07:00", None

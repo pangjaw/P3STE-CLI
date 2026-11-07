@@ -89,25 +89,78 @@
         </div>
       </div>
 
-      <!-- Schedule Tracker Card -->
+      <!-- Tim Personil (PNC) Card (Preset Global) -->
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
-            <span>⏰</span> Jadwal Kerja Harian (SAP)
+          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+            <span>👷</span> Tim Personil (PNC)
           </h2>
-          <span class="text-[10px] text-slate-400">Anti-Bentrok</span>
+          <span id="pnc-count-badge" class="text-[10px] bg-amber-950/80 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded font-mono font-bold">1 Aktif</span>
         </div>
-        <p class="text-xs text-slate-400" id="schedule-subtitle">Pilih lembar perawatan untuk melihat jadwal.</p>
+        <p class="text-[11px] text-slate-400">Pilih rekan teknisi yang bertugas (otomatis tersimpan & berlaku untuk seluruh WO):</p>
 
-        <div id="schedule-slots" class="space-y-1.5 max-h-48 overflow-y-auto custom-scroll text-xs">
+        <!-- Checkbox List Personil -->
+        <div id="pnc-checkbox-list" class="space-y-1.5 max-h-36 overflow-y-auto custom-scroll pr-1 text-xs">
           <!-- Injected via JS -->
         </div>
 
-        <div class="p-3 bg-emerald-950/40 border border-emerald-500/30 rounded-xl text-xs space-y-1">
-          <div class="text-emerald-400 font-semibold flex items-center gap-1">
-            <span>💡</span> Rekomendasi Jam Mulai Berikutnya:
+        <!-- Tambah Rekan Baru Form Toggle -->
+        <div class="pt-2 border-t border-slate-700/60 flex items-center justify-between">
+          <button onclick="document.getElementById('add-pnc-form').classList.toggle('hidden')" class="text-[11px] text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1 transition">
+            <span>➕</span> Tambah Rekan Teknisi
+          </button>
+        </div>
+
+        <div id="add-pnc-form" class="hidden p-2.5 rounded-xl bg-slate-900 border border-slate-700 space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="new-pnc-nipp" placeholder="NIPP (misal: 69810)" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white font-mono placeholder-slate-500">
+            <input type="text" id="new-pnc-name" placeholder="Nama Rekan" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white placeholder-slate-500">
           </div>
-          <p class="text-slate-300 text-[11px]" id="suggested-time-text"><span class="text-slate-400">Pilih lembar perawatan (WO) untuk melihat rekomendasi jam kerja.</span></p>
+          <button onclick="addNewPNCColleague()" class="w-full py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-semibold transition">
+            Simpan ke Daftar
+          </button>
+        </div>
+      </div>
+
+      <!-- Waktu Pekerjaan Card -->
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+            <span>⏱️</span> Waktu Pekerjaan
+          </h2>
+          <span id="wo-asset-count-badge" class="text-[10px] bg-blue-950/80 text-blue-300 border border-blue-500/40 px-2 py-0.5 rounded font-mono font-bold">0 Aset</span>
+        </div>
+        <p class="text-[11px] text-slate-400">Atur jam mulai dan durasi pengerjaan per aset:</p>
+
+        <!-- Box Input Jam Mulai & Durasi Menit -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-slate-900 border border-slate-700 rounded-xl p-2.5 space-y-1">
+            <label class="text-[10px] text-slate-400 font-medium block">Jam Mulai</label>
+            <input type="time" id="work-start-time" value="07:00" onchange="updateWorkTimeSummary()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white font-mono font-bold text-center focus:border-blue-500 outline-none">
+          </div>
+          <div class="bg-slate-900 border border-slate-700 rounded-xl p-2.5 space-y-1">
+            <label class="text-[10px] text-slate-400 font-medium block">Durasi per Aset</label>
+            <div class="flex items-center gap-1">
+              <input type="number" id="work-duration-min" value="15" min="1" max="180" onchange="updateWorkTimeSummary()" oninput="updateWorkTimeSummary()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 font-mono font-bold text-center focus:border-blue-500 outline-none">
+              <span class="text-[11px] text-slate-400">mnt</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ringkasan Waktu Otomatis -->
+        <div class="p-3 bg-slate-900 border border-slate-700/80 rounded-xl text-xs space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400 text-[11px]">Waktu Mulai:</span>
+            <span id="calc-start-time" class="font-mono text-white font-bold text-xs">07:00</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400 text-[11px]">Estimasi Selesai:</span>
+            <span id="calc-end-time" class="font-mono text-emerald-400 font-bold text-xs">07:15</span>
+          </div>
+          <div class="flex items-center justify-between border-t border-slate-800 pt-1.5">
+            <span class="text-slate-400 text-[11px]">Total Pengerjaan:</span>
+            <span id="calc-total-duration" class="font-mono text-blue-300 font-bold text-xs">15 Menit</span>
+          </div>
         </div>
       </div>
 
@@ -368,6 +421,65 @@
     </div>
   </div>
 
+  <!-- Modal Konfirmasi Kirim Final ke Kares -->
+  <div id="final-confirm-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <span>🚀</span> Konfirmasi Kirim Final ke Kares
+        </h3>
+        <button onclick="closeFinalConfirmationModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-300">
+        Periksa kembali rincian lembar perawatan sebelum dikirimkan ke Kepala Resor (Kares). Setelah dikirim final, status lembar perawatan akan berubah dan siap diverifikasi.
+      </p>
+
+      <div class="space-y-2.5 text-xs">
+        <!-- Rincian Lembar WO -->
+        <div class="p-3 bg-slate-900/80 border border-slate-700/70 rounded-xl space-y-1">
+          <div class="text-[10px] text-slate-400 uppercase font-semibold">Lembar Perawatan (WO)</div>
+          <div class="font-bold text-white text-sm" id="cfm-wo-no">-</div>
+          <div class="text-slate-400 text-[11px]" id="cfm-wo-title">-</div>
+        </div>
+
+        <!-- Tim Personil PNC & PPKA -->
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2.5 bg-slate-900/80 border border-slate-700/70 rounded-xl space-y-1">
+            <div class="text-[10px] text-amber-400 uppercase font-semibold">Tim Personil (PNC)</div>
+            <div class="text-slate-200 font-medium text-[11px]" id="cfm-pnc-list">-</div>
+          </div>
+          <div class="p-2.5 bg-slate-900/80 border border-slate-700/70 rounded-xl space-y-1">
+            <div class="text-[10px] text-blue-400 uppercase font-semibold">Petugas PPKA</div>
+            <div class="text-slate-200 font-mono font-medium text-[11px]" id="cfm-ppka">-</div>
+          </div>
+        </div>
+
+        <!-- Waktu Pengerjaan -->
+        <div class="p-3 bg-slate-900/80 border border-slate-700/70 rounded-xl space-y-1">
+          <div class="text-[10px] text-emerald-400 uppercase font-semibold">Alokasi Waktu Pekerjaan</div>
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-400">Rentang Jam:</span>
+            <span class="font-mono text-white font-bold" id="cfm-work-range">07:00 - 07:15</span>
+          </div>
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-400">Total Durasi:</span>
+            <span class="font-mono text-emerald-300 font-bold" id="cfm-work-total">15 Menit</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-700">
+        <button onclick="closeFinalConfirmationModal()" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold transition">
+          Batal
+        </button>
+        <button id="btn-confirm-final-submit" onclick="executeFinalSubmit()" class="px-5 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white text-xs font-bold shadow-lg transition">
+          Ya, Kirim Final ke Kares Sekarang
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let activeHid = null;
     let activeTitle = null;
@@ -376,8 +488,9 @@
 
     async function init() {
       await loadUserStatus();
+      renderPNCWidget();
+      updateWorkTimeSummary();
       await loadWOs();
-      await loadSchedule();
     }
 
     async function loadUserStatus() {
@@ -573,8 +686,8 @@
         badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
       }
 
-      await loadSchedule(tanggal);
       await loadActiveWODetail(hid);
+      updateWorkTimeSummary();
       // Reset scroll tabel ke posisi teratas
       const scrollContainer = document.querySelector('#tab-1 .overflow-y-auto');
       if (scrollContainer) scrollContainer.scrollTop = 0;
@@ -593,6 +706,7 @@
         currentItems = data.items || [];
         activeDetail = data.detail || {};
         renderTable();
+        updateWorkTimeSummary();
 
         // Render foto yang sudah ada di server KAI jika ada
         renderServerPhotos(activeDetail.image_kegiatan || []);
@@ -724,51 +838,252 @@
       reader.readAsDataURL(file);
     }
 
-    async function loadSchedule(targetDate = null) {
-      const container = document.getElementById('schedule-slots');
-      const subtitle = document.getElementById('schedule-subtitle');
-      const sugText = document.getElementById('suggested-time-text');
+    // ========================================================
+    // 1. P3STE PNC TIM PERSONIL (PRESET GLOBAL)
+    // ========================================================
+    const DEFAULT_KNOWN_PNC = [
+      { nipp: '72347', name: 'DIKA ARMANSYAH (Anda)', role: 'PNC' },
+      { nipp: '69810', name: 'IWAN SETIAWAN', role: 'PNC' },
+      { nipp: '49857', name: 'YATIYO', role: 'PNC' },
+      { nipp: '45677', name: 'SUTISNA', role: 'PNC' },
+      { nipp: '75276', name: 'RAIHAN HERPIAN', role: 'PNC' },
+      { nipp: '64455', name: 'FURQON SUSILO WARDOYO', role: 'PNC' },
+      { nipp: '69699', name: 'JUJUN JUNAEDI', role: 'PNC' }
+    ];
 
-      // Jika belum ada WO yang dipilih dan tidak ada tanggal spesifik yang dikirim
-      if (!targetDate && !activeHid) {
-        if (container) container.innerHTML = '<div class="py-4 text-center text-slate-500 text-xs">Pilih salah satu WO pada daftar untuk melihat jadwal kerja anti-bentrok.</div>';
-        if (subtitle) subtitle.innerText = 'Pilih lembar perawatan untuk melihat jadwal.';
-        if (sugText) sugText.innerHTML = '<span class="text-slate-400">Pilih lembar perawatan (WO) untuk melihat rekomendasi jam kerja.</span>';
+    function getStoredPNCList() {
+      try {
+        const s = localStorage.getItem('p3ste_known_pnc');
+        if (s) return JSON.parse(s);
+      } catch (e) {}
+      return DEFAULT_KNOWN_PNC;
+    }
+
+    function getStoredSelectedPNC() {
+      try {
+        const s = localStorage.getItem('p3ste_selected_pnc');
+        if (s) return JSON.parse(s);
+      } catch (e) {}
+      return ['72347'];
+    }
+
+    function saveSelectedPNC(selectedNipps) {
+      try {
+        localStorage.setItem('p3ste_selected_pnc', JSON.stringify(selectedNipps));
+      } catch (e) {}
+    }
+
+    function renderPNCWidget() {
+      const list = getStoredPNCList();
+      const selected = new Set(getStoredSelectedPNC());
+      const container = document.getElementById('pnc-checkbox-list');
+      if (!container) return;
+
+      container.innerHTML = '';
+      list.forEach(p => {
+        const isChecked = selected.has(p.nipp);
+        const row = document.createElement('label');
+        row.className = `flex items-center justify-between p-2 rounded-xl border text-xs cursor-pointer transition select-none ${isChecked ? 'bg-amber-950/40 border-amber-500/50 text-white font-semibold' : 'bg-slate-900/40 border-slate-700/60 text-slate-400 hover:text-slate-200'}`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2 truncate">
+            <input type="checkbox" value="${p.nipp}" ${isChecked ? 'checked' : ''} onchange="togglePNC('${p.nipp}', this.checked)" class="rounded bg-slate-900 border-slate-700 text-amber-500 focus:ring-0">
+            <span class="truncate">${p.name}</span>
+          </div>
+          <span class="font-mono text-[10px] text-slate-400 ml-2">${p.nipp}</span>
+        `;
+        container.appendChild(row);
+      });
+
+      const countBadge = document.getElementById('pnc-count-badge');
+      if (countBadge) countBadge.innerText = `${selected.size} Aktif`;
+    }
+
+    function togglePNC(nipp, isChecked) {
+      const current = new Set(getStoredSelectedPNC());
+      if (isChecked) {
+        current.add(nipp);
+      } else {
+        current.delete(nipp);
+      }
+      if (current.size === 0) {
+        current.add('72347');
+      }
+      saveSelectedPNC(Array.from(current));
+      renderPNCWidget();
+    }
+
+    function addNewPNCColleague() {
+      const nippInput = document.getElementById('new-pnc-nipp');
+      const nameInput = document.getElementById('new-pnc-name');
+      const nipp = (nippInput ? nippInput.value : '').trim();
+      const name = (nameInput ? nameInput.value : '').trim();
+
+      if (!nipp || !name) {
+        alert('Masukkan NIPP dan Nama rekan teknisi.');
         return;
       }
 
-      const dateVal = targetDate || activeDate;
-      if (subtitle) subtitle.innerText = `Jadwal terkonfirmasi tanggal ${dateVal || '-'}:`;
+      const list = getStoredPNCList();
+      if (list.some(p => p.nipp === nipp)) {
+        alert(`NIPP ${nipp} sudah ada di daftar.`);
+        return;
+      }
 
+      list.push({ nipp: nipp, name: name.toUpperCase(), role: 'PNC' });
       try {
-        const res = await fetch(`/api/schedule?date=${encodeURIComponent(dateVal || '')}`);
-        const data = await res.json();
-        const items = data.items || [];
-        if (container) container.innerHTML = '';
-        if (items.length === 0) {
-          if (container) container.innerHTML = '<div class="py-3 text-center text-slate-500 text-xs">Belum ada pekerjaan terkonfirmasi di tanggal ini.</div>';
-          if (sugText) sugText.innerHTML = `Saran jam mulai: <strong class="text-emerald-300 font-mono text-xs">08:00</strong>`;
-          return;
-        }
+        localStorage.setItem('p3ste_known_pnc', JSON.stringify(list));
+      } catch (e) {}
 
-        items.forEach(s => {
-          const div = document.createElement('div');
-          div.className = 'p-2 rounded-lg bg-slate-900 border border-slate-700 flex justify-between items-center';
-          div.innerHTML = `
-            <div>
-              <span class="font-mono text-blue-400 font-semibold">${s.funcloc}</span>
-              <div class="text-[10px] text-slate-400 truncate max-w-[140px]">${s.wo_title}</div>
-            </div>
-            <span class="px-2 py-0.5 bg-blue-900/40 text-blue-300 font-mono text-[11px] rounded">${s.start ? s.start.substring(11, 16) : '-'} - ${s.end ? s.end.substring(11, 16) : '-'}</span>
-          `;
-          if (container) container.appendChild(div);
+      const selected = new Set(getStoredSelectedPNC());
+      selected.add(nipp);
+      saveSelectedPNC(Array.from(selected));
+
+      if (nippInput) nippInput.value = '';
+      if (nameInput) nameInput.value = '';
+      document.getElementById('add-pnc-form')?.classList.add('hidden');
+      renderPNCWidget();
+    }
+
+    // ========================================================
+    // 2. WAKTU PEKERJAAN & ORDER CONFIRMATION
+    // ========================================================
+    function getUniqueFunclocs() {
+      const list = [];
+      const seen = new Set();
+      (currentItems || []).forEach(it => {
+        const fl = it.funcloc ? it.funcloc.trim() : '';
+        if (fl && !seen.has(fl)) {
+          seen.add(fl);
+          list.push(fl);
+        }
+      });
+      if (list.length === 0) {
+        list.push('ASET-1');
+      }
+      return list;
+    }
+
+    function calculateWorkSchedule(baseDate, startHHMM, durationMinutes) {
+      const funclocs = getUniqueFunclocs();
+      const dur = parseInt(durationMinutes) || 15;
+      const startParts = (startHHMM || "07:00").split(":");
+      let curHour = parseInt(startParts[0]) || 7;
+      let curMin = parseInt(startParts[1]) || 0;
+
+      const dateStr = baseDate || activeDate || new Date().toISOString().split('T')[0];
+
+      const orderConf = [];
+      funclocs.forEach((fl) => {
+        const sHourStr = String(curHour).padStart(2, '0');
+        const sMinStr = String(curMin).padStart(2, '0');
+        const startIso = `${dateStr} ${sHourStr}:${sMinStr}:00`;
+
+        let endMinTotal = curMin + dur;
+        let eHour = curHour + Math.floor(endMinTotal / 60);
+        let eMin = endMinTotal % 60;
+        const eHourStr = String(eHour).padStart(2, '0');
+        const eMinStr = String(eMin).padStart(2, '0');
+        const endIso = `${dateStr} ${eHourStr}:${eMinStr}:00`;
+
+        orderConf.push({
+          funcloc: fl,
+          actual_start_date: startIso,
+          actual_end_date: endIso,
+          waktu_pekerjaan: dur
         });
 
-        if (data.suggested_start && sugText) {
-          sugText.innerHTML = `Selesai: <strong>${data.last_occupied || '-'}</strong>. Saran jam berikutnya: <strong class="text-emerald-300 font-mono text-xs">${data.suggested_start}</strong>`;
+        // Jeda 1 menit untuk aset berikutnya
+        let nextMinTotal = eMin + 1;
+        curHour = eHour + Math.floor(nextMinTotal / 60);
+        curMin = nextMinTotal % 60;
+      });
+
+      return orderConf;
+    }
+
+    function updateWorkTimeSummary() {
+      const funclocs = getUniqueFunclocs();
+      const assetCount = (currentItems && currentItems.length > 0) ? funclocs.length : 0;
+      const badge = document.getElementById('wo-asset-count-badge');
+      if (badge) badge.innerText = `${assetCount} Aset`;
+
+      const startTimeInput = document.getElementById('work-start-time');
+      const durInput = document.getElementById('work-duration-min');
+      const startVal = startTimeInput ? startTimeInput.value : '07:00';
+      const durVal = durInput ? parseInt(durInput.value) || 15 : 15;
+
+      const schedule = calculateWorkSchedule(activeDate, startVal, durVal);
+      if (schedule.length > 0) {
+        const firstStart = schedule[0].actual_start_date.substring(11, 16);
+        const lastEnd = schedule[schedule.length - 1].actual_end_date.substring(11, 16);
+        const totalMinutes = assetCount > 0 ? (assetCount * durVal) : durVal;
+
+        const elStart = document.getElementById('calc-start-time');
+        const elEnd = document.getElementById('calc-end-time');
+        const elTotal = document.getElementById('calc-total-duration');
+
+        if (elStart) elStart.innerText = firstStart;
+        if (elEnd) elEnd.innerText = lastEnd;
+        if (elTotal) elTotal.innerText = `${totalMinutes} Menit (${assetCount || 1} Aset)`;
+      }
+    }
+
+    // ========================================================
+    // 3. MODAL KONFIRMASI KIRIM FINAL & SUBMIT
+    // ========================================================
+    let pendingFinalPayload = null;
+
+    function showFinalConfirmationModal(info) {
+      pendingFinalPayload = info;
+      const modal = document.getElementById('final-confirm-modal');
+      if (!modal) return;
+
+      document.getElementById('cfm-wo-no').innerText = info.woNo || `WO #${info.hid}`;
+      document.getElementById('cfm-wo-title').innerText = info.woTitle || '-';
+
+      const pncList = getStoredPNCList();
+      const pncNames = info.pnc.map(nipp => {
+        const found = pncList.find(p => p.nipp === nipp);
+        return found ? `${found.name} (${nipp})` : nipp;
+      });
+      document.getElementById('cfm-pnc-list').innerText = pncNames.join(', ');
+      document.getElementById('cfm-ppka').innerText = info.ppka ? `NIPP: ${info.ppka}` : '- (Belum diisi)';
+
+      if (info.orderConf && info.orderConf.length > 0) {
+        const startStr = info.orderConf[0].actual_start_date.substring(11, 16);
+        const endStr = info.orderConf[info.orderConf.length - 1].actual_end_date.substring(11, 16);
+        const totalMin = info.orderConf.length * info.duration;
+        document.getElementById('cfm-work-range').innerText = `${startStr} - ${endStr}`;
+        document.getElementById('cfm-work-total').innerText = `${totalMin} Menit (${info.orderConf.length} Aset)`;
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeFinalConfirmationModal() {
+      const modal = document.getElementById('final-confirm-modal');
+      if (modal) modal.classList.add('hidden');
+      pendingFinalPayload = null;
+    }
+
+    async function executeFinalSubmit() {
+      if (!pendingFinalPayload) return;
+      const btn = document.getElementById('btn-confirm-final-submit');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = 'Mengirim ke Kares...';
+      }
+      try {
+        await executeSavePayload({
+          isFinal: true,
+          orderConf: pendingFinalPayload.orderConf,
+          selectedPNC: pendingFinalPayload.pnc
+        });
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = 'Ya, Kirim Final ke Kares Sekarang';
         }
-      } catch (e) {
-        console.error(e);
       }
     }
 
@@ -1065,17 +1380,48 @@
         alert('Pilih Work Order terlebih dahulu.');
         return;
       }
+
       const isFinal = type === 'final';
+      const selectedPNC = getStoredSelectedPNC();
+      const startTimeVal = document.getElementById('work-start-time')?.value || '07:00';
+      const durationVal = parseInt(document.getElementById('work-duration-min')?.value) || 15;
+      const orderConfPayload = calculateWorkSchedule(activeDate, startTimeVal, durationVal);
+      const ppkaNipp = document.getElementById('ppka-nipp')?.value || '';
+      const activeNo = document.getElementById('active-wo-title')?.innerText || `WO #${activeHid}`;
+
+      if (isFinal) {
+        showFinalConfirmationModal({
+          hid: activeHid,
+          woNo: activeNo,
+          woTitle: activeTitle,
+          pnc: selectedPNC,
+          ppka: ppkaNipp,
+          startTime: startTimeVal,
+          duration: durationVal,
+          orderConf: orderConfPayload
+        });
+        return;
+      }
+
+      await executeSavePayload({
+        isFinal: false,
+        orderConf: orderConfPayload,
+        selectedPNC: selectedPNC
+      });
+    }
+
+    async function executeSavePayload({ isFinal, orderConf, selectedPNC }) {
       const itemsPayload = currentItems.map(it => ({ id: it.item_id, result: it.current_result || 'Ya' }));
       const evaluation = {
-        result: document.getElementById('kegiatan-res').value,
-        change_component: document.getElementById('kegiatan-comp').value,
+        result: document.getElementById('kegiatan-res')?.value || 'baik',
+        change_component: document.getElementById('kegiatan-comp')?.value || '-',
         identification_problem: '-',
         plan_problem: '-'
       };
-      const ppka = { type: 'organic', nipp: document.getElementById('ppka-nipp').value };
+      const ppka = { type: 'organic', nipp: document.getElementById('ppka-nipp')?.value || '' };
+      const lastEndTime = orderConf && orderConf.length > 0 ? orderConf[orderConf.length - 1].actual_end_date : null;
 
-      log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI' : 'DRAFT'}) ...`);
+      log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI KE KARES' : 'DRAFT'}) ...`);
       try {
         const res = await fetch('/api/save-checklist', {
           method: 'POST',
@@ -1085,21 +1431,31 @@
             items: itemsPayload,
             evaluation: evaluation,
             ppka: ppka,
-            pnc: ['72347'],
-            submit_date: isFinal ? `${activeDate || '2026-10-20'} 08:47:00` : null,
-            base_date: activeDate || '2026-10-20',
+            pnc: selectedPNC,
+            order_confirmation: orderConf,
+            submit_date: isFinal ? (lastEndTime || `${activeDate || '2026-11-07'} 07:15:00`) : null,
+            base_date: activeDate || new Date().toISOString().split('T')[0],
             wo_title: activeTitle
           })
         });
         const d = await res.json();
         if (d.status === 200) {
           log(`[🏆] SUKSES! Lembar Perawatan WO #${activeHid} tersimpan di server KAI.`);
-          await loadSchedule(activeDate);
+          if (isFinal) {
+            alert(`BERHASIL!\nLembar Perawatan WO #${activeHid} telah dikirim final ke Kares.\nWaktu pekerjaan & personil telah tercatat.`);
+            closeFinalConfirmationModal();
+            await loadWOs();
+            await loadActiveWODetail(activeHid);
+          } else {
+            alert(`[DRAFT TERSIMPAN]\nButir isian & Personil untuk WO #${activeHid} berhasil disimpan sebagai Draft.`);
+          }
         } else {
           log(`[!] Gagal simpan: ${d.message}`);
+          alert(`Gagal menyimpan WO: ${d.message}`);
         }
       } catch (e) {
         log(`[!] Error koneksi: ${e.message}`);
+        alert(`Terjadi kesalahan koneksi: ${e.message}`);
       }
     }
 
