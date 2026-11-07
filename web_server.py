@@ -155,6 +155,10 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 if fpath and fpath.exists():
                     sb = fpath.stat().st_size
                     sz = f"{sb/1024:.1f} KB" if sb < 1024*1024 else f"{sb/(1024*1024):.2f} MB"
+                    try:
+                        b64_str = base64.b64encode(fpath.read_bytes()).decode('utf-8')
+                    except Exception:
+                        b64_str = ''
                     photos.append({
                         'progress': prog,
                         'label': label,
@@ -162,6 +166,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
                         'path': str(fpath.resolve()),
                         'size': sz,
                         'url': f"/api/photo-file?path={urllib.parse.quote(str(fpath.resolve()))}",
+                        'b64': b64_str,
                         'found': True
                     })
                 else:
@@ -329,27 +334,31 @@ class P3SteHandler(BaseHTTPRequestHandler):
         # 4. API Upload Photos
         elif path == '/api/upload-photos':
             hid = data.get('hid')
-            folder = data.get('folder')
-            fl = data.get('funcloc')
-            progress_list = data.get('progress', [0, 50, 100])
-            from cli import match_photos_for_asset
-            matched = match_photos_for_asset(fl, '', folder)
-            
-            images_payload = []
-            for prog in progress_list:
-                k = f"{prog}%"
-                fpath = matched.get(k)
-                if fpath and fpath.exists():
-                    with open(fpath, 'rb') as bf:
-                        b64 = base64.b64encode(bf.read()).decode('utf-8')
-                    images_payload.append({
-                        'image': b64,
-                        'progress': prog,
-                        'funcloc': fl
-                    })
+            images_payload = data.get('images', [])
+
+            # Fallback jika images tidak dikirim langsung: cari di folder
+            if not images_payload:
+                folder = data.get('folder')
+                fl = data.get('funcloc')
+                progress_list = data.get('progress', [0, 50, 100])
+                from cli import match_photos_for_asset
+                matched = match_photos_for_asset(fl, '', folder)
+                
+                images_payload = []
+                for prog in progress_list:
+                    k = f"{prog}%"
+                    fpath = matched.get(k)
+                    if fpath and fpath.exists():
+                        with open(fpath, 'rb') as bf:
+                            b64 = base64.b64encode(bf.read()).decode('utf-8')
+                        images_payload.append({
+                            'image': b64,
+                            'progress': prog,
+                            'funcloc': fl
+                        })
 
             if not images_payload:
-                self.send_json({'status': 400, 'message': 'Tidak ada foto yang cocok ditemukan di folder.'}, status=400)
+                self.send_json({'status': 400, 'message': 'Tidak ada foto yang dipilih atau ditemukan untuk diunggah.'}, status=400)
                 return
 
             try:

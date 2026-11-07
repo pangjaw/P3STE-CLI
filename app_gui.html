@@ -253,59 +253,69 @@
 
         <!-- Tab 2: Foto Upload & Viewer -->
         <div id="tab-2" class="tab-pane p-5 space-y-5 hidden">
-          <div class="flex items-center justify-between border-b border-slate-700/60 pb-3">
+          <!-- Hidden File Input for Single Photo Selection -->
+          <input type="file" id="single-photo-input" accept="image/*" onchange="handleSinglePhotoSelected(event)" class="hidden">
+
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/60 pb-3">
             <div>
               <h4 class="text-sm font-bold text-white flex items-center gap-2">
                 <span>📸</span> Dokumentasi Foto Perawatan (0%, 50%, 100%)
               </h4>
-              <p class="text-xs text-slate-400">Preview visual foto lokal drive Z:\ dan foto tersimpan di server KAI. Klik foto untuk membuka Foto Viewer interaktif.</p>
+              <p class="text-xs text-slate-400">Setiap aset di WO memiliki 3 slot foto sesuai server KAI. Anda dapat memilih foto satu per satu secara manual atau mengisi otomatis dari folder.</p>
             </div>
-            <span class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              Interactive Lightbox Ready
-            </span>
-          </div>
-
-          <!-- Folder Picker Bar -->
-          <div class="space-y-2 text-xs">
-            <label class="font-semibold text-slate-300 flex items-center justify-between">
-              <span>Path Folder Foto di Komputer / Jaringan:</span>
-              <span class="text-[11px] text-slate-400 font-normal">Format: <code class="text-slate-300">0.jpg</code>, <code class="text-slate-300">50.jpg</code>, <code class="text-slate-300">100.jpg</code></span>
-            </label>
-            <div class="flex gap-2">
-              <input type="text" id="photo-folder-input" value="" placeholder="Masukkan path folder foto (misal: D:\Foto\WO_930958 atau Z:\...)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500">
-              <button onclick="scanFolderPhotos()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold shadow flex items-center gap-1.5 transition">
-                <span>🔄</span> Cek Foto
-              </button>
+            <div id="photo-global-stats" class="text-xs px-3 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 font-mono">
+              0 Aset • 0 Foto
             </div>
           </div>
 
-          <!-- Section 1: Local Photos Preview Grid -->
-          <div class="space-y-2">
-            <div class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <span>📁</span> Foto Lokal Siap Diunggah:
+          <!-- Folder Auto-Fill Tool (Tetap Dipertahankan) -->
+          <div class="bg-slate-900/60 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                <span>📂</span> Input Foto Berdasarkan Folder (Otomatis 0.jpg, 50.jpg, 100.jpg)
+              </span>
+              <span class="text-[11px] text-slate-400">Pindai folder di komputer / drive jaringan</span>
             </div>
-            <div id="photo-preview-box" class="p-4 bg-slate-900/60 border border-slate-700 rounded-xl space-y-3 text-xs">
-              <div class="text-slate-400 py-3 text-center">Belum ada folder foto lokal yang dipilih. Masukkan path folder di atas lalu klik "Cek Foto".</div>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input type="text" id="photo-folder-input" value="" placeholder="Masukkan path folder foto (misal: D:\Foto\WO_930958 atau Z:\...)" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500">
+              <div class="flex gap-2">
+                <button onclick="scanFolderPhotos()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold text-xs shadow flex items-center gap-1.5 transition">
+                  <span>🔄</span> Cek Foto Folder
+                </button>
+                <button onclick="applyFolderToAllAssets()" id="btn-apply-all-folder" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg font-semibold text-xs shadow flex items-center gap-1.5 transition" title="Terapkan foto folder ini ke seluruh baris aset di bawah">
+                  <span>⚡</span> Terapkan ke Semua Aset
+                </button>
+              </div>
+            </div>
+
+            <!-- Folder Scan Preview Strip -->
+            <div id="folder-preview-box" class="p-3 bg-slate-950/40 border border-slate-800/80 rounded-xl text-xs">
+              <div class="text-slate-400 text-center py-1 text-[11px]">Masukkan path folder di atas lalu klik "Cek Foto Folder" untuk memindai berkas foto.</div>
             </div>
           </div>
 
-          <!-- Section 2: Server Saved Photos (If Any) -->
-          <div id="server-photos-box" class="hidden space-y-2 pt-2 border-t border-slate-800">
-            <div class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-              <span>☁️</span> Foto Dokumentasi yang Sudah Tersimpan di Server KAI P3-STE:
+          <!-- Section: Baris Foto Per Aset (Tersinkronisasi dengan Server KAI) -->
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-bold text-slate-200 flex items-center gap-1.5 uppercase tracking-wide">
+                <span>📑</span> Daftar Baris Foto Per Aset (Funcloc):
+              </div>
+              <span class="text-[11px] text-slate-400">Klik "Pilih Foto" pada slot untuk memilih 1 file foto spesifik</span>
             </div>
-            <div id="server-photos-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <!-- Rendered via renderServerPhotos() -->
+
+            <div id="assets-photos-container" class="space-y-4">
+              <!-- Rendered via renderAssetPhotoGrid() -->
             </div>
           </div>
 
           <!-- Action Button Upload -->
-          <div class="flex items-center justify-between pt-2 border-t border-slate-800">
-            <div class="text-xs text-slate-400">
-              Upload otomatis menyematkan 3 foto sekaligus ke seluruh aset pada WO ini.
+          <div class="flex flex-wrap items-center justify-between pt-3 border-t border-slate-800 gap-3">
+            <div class="text-xs text-slate-400" id="photo-upload-summary">
+              Siap diunggah: 0 foto lokal baru
             </div>
-            <button onclick="executeUploadPhotos()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5 transition">
-              <span>🚀</span> Kirim 3 Foto ke Server KAI Sekarang
+            <button onclick="executeUploadPhotos()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow flex items-center gap-2 transition">
+              <span>🚀</span> Kirim Foto ke Server KAI Sekarang
             </button>
           </div>
         </div>
@@ -781,21 +791,8 @@
 
         updateWorkTimeSummary();
 
-        // 4. Render Foto Dokumentasi dari Server KAI
-        renderServerPhotos(activeDetail.image_kegiatan || []);
-
-        // 5. Cek Foto Lokal Hanya Jika Path Folder Diisi oleh Pengguna
-        const folderInput = document.getElementById('photo-folder-input');
-        const folderVal = folderInput ? folderInput.value.trim() : '';
-        if (folderVal) {
-          await scanFolderPhotos();
-        } else {
-          localPhotos = [];
-          const box = document.getElementById('photo-preview-box');
-          if (box) {
-            box.innerHTML = '<div class="text-slate-400 py-3 text-center">Belum ada folder foto lokal yang dipilih. Masukkan path folder di atas lalu klik "Cek Foto".</div>';
-          }
-        }
+        // 4. Inisialisasi & Render Foto Per Aset (Sinkronisasi Server KAI + Pilihan Manual & Folder)
+        initAssetPhotos();
       } catch (e) {
         tbody.innerHTML = `<tr><td colspan="8" class="py-4 text-center text-red-400">Error: ${e.message}</td></tr>`;
       }
@@ -1291,167 +1288,449 @@
       }
     }
 
-    async function scanFolderPhotos() {
-      const folderInput = document.getElementById('photo-folder-input');
-      const folder = (folderInput ? folderInput.value : '').trim();
-      const box = document.getElementById('photo-preview-box');
-      if (!box) return;
+    // ==========================================
+    // MULTI-ASSET PHOTO MANAGEMENT & SYNC SYSTEM
+    // ==========================================
+    let assetPhotosState = {}; // key: `${funcloc}_${progress}` => { funcloc, progress, source: 'server'|'local', url, b64, filename, size }
+    let scannedFolderPhotos = [];
+    let targetUploadSlot = null; // { funcloc, progress }
 
-      if (!folder) {
-        box.innerHTML = '<div class="text-slate-400 py-3 text-center">Belum ada folder foto lokal yang dipilih. Masukkan path folder di atas lalu klik "Cek Foto".</div>';
-        localPhotos = [];
-        return;
+    function getActiveAssetList() {
+      let list = [];
+      if (activeDetail.funcloc && Array.isArray(activeDetail.funcloc) && activeDetail.funcloc.length > 0) {
+        list = activeDetail.funcloc.map(f => ({
+          id: typeof f === 'object' ? (f.id || f.funcloc || '') : String(f),
+          desc: typeof f === 'object' ? (f.desc || f.description || '') : ''
+        }));
+      } else if (currentItems && currentItems.length > 0) {
+        const map = new Map();
+        currentItems.forEach(it => {
+          if (it.funcloc && !map.has(it.funcloc)) {
+            map.set(it.funcloc, it.asset_desc || activeTitle);
+          }
+        });
+        map.forEach((desc, id) => list.push({ id, desc }));
+      }
+      if (list.length === 0) {
+        list = [{ id: 'ASET', desc: activeTitle || `WO #${activeHid}` }];
+      }
+      return list;
+    }
+
+    function initAssetPhotos() {
+      assetPhotosState = {};
+      const assetList = getActiveAssetList();
+
+      // Muat foto dokumentasi yang tersimpan di server KAI (image_kegiatan)
+      const serverImgs = activeDetail.image_kegiatan || [];
+      serverImgs.forEach(s => {
+        const sFl = s.funcloc || assetList[0]?.id || 'ASET';
+        const sProg = Number(s.progress);
+        const key = `${sFl}_${sProg}`;
+        assetPhotosState[key] = {
+          funcloc: sFl,
+          progress: sProg,
+          source: 'server',
+          url: `/api/proxy-image?url=${encodeURIComponent(s.image)}`,
+          filename: `${sFl}-kegiatan-${sProg}.jpg`,
+          size: 'Cloud KAI',
+          rawUrl: s.image
+        };
+      });
+
+      renderAssetPhotoGrid();
+    }
+
+    function renderAssetPhotoGrid() {
+      const container = document.getElementById('assets-photos-container');
+      if (!container) return;
+
+      const assetList = getActiveAssetList();
+      let totalSlots = assetList.length * 3;
+      let totalFilled = 0;
+      let totalLocal = 0;
+      let totalServer = 0;
+
+      container.innerHTML = '';
+
+      assetList.forEach((asset, idx) => {
+        let assetFilledCount = 0;
+        [0, 50, 100].forEach(p => {
+          if (assetPhotosState[`${asset.id}_${p}`]) assetFilledCount++;
+        });
+        totalFilled += assetFilledCount;
+
+        const assetCard = document.createElement('div');
+        assetCard.className = 'bg-slate-800 border border-slate-700/80 rounded-2xl p-4 shadow-sm space-y-3';
+        
+        let cardHtml = `
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/60 pb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-orange-600/20 text-orange-400 border border-orange-500/30 flex items-center justify-center font-bold text-xs font-mono">
+                ${idx + 1}
+              </span>
+              <div>
+                <div class="font-bold text-white text-xs flex items-center gap-2">
+                  <span class="font-mono text-blue-400 bg-blue-950/80 border border-blue-500/40 px-2 py-0.5 rounded text-[11px]">${asset.id}</span>
+                  <span>${asset.desc || 'ASET'}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded font-bold ${assetFilledCount === 3 ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : (assetFilledCount > 0 ? 'bg-amber-950 text-amber-300 border border-amber-500/40' : 'bg-slate-900 text-slate-400 border border-slate-700')}">
+                ${assetFilledCount} / 3 Foto Terisi
+              </span>
+              <button onclick="applyFolderToSpecificAsset('${asset.id}')" class="text-[10px] px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg font-medium transition flex items-center gap-1" title="Terapkan foto dari folder ke aset ini">
+                <span>📂</span> Terapkan Folder
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        `;
+
+        [0, 50, 100].forEach(prog => {
+          const key = `${asset.id}_${prog}`;
+          const photo = assetPhotosState[key];
+          const progLabel = prog === 0 ? '0% (Sebelum)' : (prog === 50 ? '50% (Proses)' : '100% (Selesai)');
+          const progBadgeColor = prog === 0 ? 'text-amber-400 bg-amber-950/80 border-amber-500/40' : (prog === 50 ? 'text-blue-400 bg-blue-950/80 border-blue-500/40' : 'text-emerald-400 bg-emerald-950/80 border-emerald-500/40');
+
+          if (photo) {
+            if (photo.source === 'local') totalLocal++;
+            else totalServer++;
+
+            const isServer = photo.source === 'server';
+            cardHtml += `
+              <div class="group bg-slate-900/90 border border-slate-700 hover:border-slate-500 rounded-xl overflow-hidden shadow flex flex-col transition">
+                <div class="px-2.5 py-1.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between text-[10px]">
+                  <span class="font-bold border px-1.5 py-0.5 rounded ${progBadgeColor}">${progLabel}</span>
+                  <span class="font-bold ${isServer ? 'text-emerald-400' : 'text-amber-400'}">
+                    ${isServer ? '✓ Cloud Server' : '📌 Siap Unggah'}
+                  </span>
+                </div>
+
+                <div class="aspect-[4/3] bg-slate-950 relative overflow-hidden flex items-center justify-center cursor-pointer group" onclick="openPhotoViewerBySlot('${asset.id}', ${prog})">
+                  <img src="${photo.url}" alt="${progLabel}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy">
+                  <div class="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1 backdrop-blur-[1px]">
+                    <span class="px-2.5 py-1 bg-blue-600 text-white rounded text-xs font-semibold shadow">🔍 Buka Foto</span>
+                  </div>
+                </div>
+
+                <div class="p-2 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-[11px] gap-1">
+                  <span class="text-slate-300 font-mono truncate max-w-[120px]" title="${photo.filename}">${photo.filename}</span>
+                  <div class="flex items-center gap-1 flex-shrink-0">
+                    <button onclick="chooseSinglePhoto('${asset.id}', ${prog})" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded text-[10px]" title="Ganti foto ini">Ganti</button>
+                    ${!isServer ? `<button onclick="deleteSinglePhoto('${asset.id}', ${prog})" class="px-1.5 py-0.5 bg-rose-950/80 hover:bg-rose-800 text-rose-300 rounded text-[10px]" title="Hapus foto ini">✕</button>` : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+          } else {
+            cardHtml += `
+              <div class="bg-slate-900/40 border border-dashed border-slate-700 hover:border-blue-500/60 rounded-xl p-3 flex flex-col items-center justify-center text-center transition min-h-[170px]">
+                <div class="w-full flex items-center justify-between mb-2 text-[10px]">
+                  <span class="font-bold border px-1.5 py-0.5 rounded ${progBadgeColor}">${progLabel}</span>
+                  <span class="text-slate-500">Kosong</span>
+                </div>
+                <div class="text-2xl mb-1 text-slate-500 opacity-60">📷</div>
+                <div class="text-[11px] text-slate-400 mb-2 font-medium">Belum ada foto</div>
+                <button onclick="chooseSinglePhoto('${asset.id}', ${prog})" class="w-full py-1.5 px-2 bg-blue-600/80 hover:bg-blue-600 text-white rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition shadow">
+                  <span>📁</span> Pilih Foto (${prog}%)
+                </button>
+              </div>
+            `;
+          }
+        });
+
+        cardHtml += `</div>`;
+        assetCard.innerHTML = cardHtml;
+        container.appendChild(assetCard);
+      });
+
+      // Update Header Stats & Bottom Summary
+      const statsEl = document.getElementById('photo-global-stats');
+      if (statsEl) {
+        statsEl.innerText = `${assetList.length} Aset • ${totalFilled}/${totalSlots} Foto (${totalServer} di Cloud, ${totalLocal} Siap Unggah)`;
       }
 
-      box.innerHTML = '<div class="py-6 text-center text-slate-400 animate-pulse">Memindai berkas foto di folder...</div>';
-
-      try {
-        const fl = (activeDetail.funcloc && activeDetail.funcloc.length > 0) ? activeDetail.funcloc[0].id : '';
-        const res = await fetch(`/api/scan-photos?folder=${encodeURIComponent(folder)}&funcloc=${encodeURIComponent(fl)}`);
-        const data = await res.json();
-        if (data.status === 200) {
-          localPhotos = data.photos || [];
-          renderPhotoCards(localPhotos, data.found_count);
-          log(`[SCAN] Terdeteksi ${data.found_count} dari 3 foto di folder.`);
-        } else {
-          box.innerHTML = `
-            <div class="p-3 bg-red-950/40 border border-red-800 rounded-xl text-red-300">
-              <div class="font-bold">Folder Tidak Ditemukan:</div>
-              <div class="text-[11px] font-mono mt-1">${data.message || folder}</div>
-            </div>`;
-          log(`[!] Scan foto gagal: ${data.message}`);
-        }
-      } catch (err) {
-        box.innerHTML = `<div class="p-3 bg-red-950/40 border border-red-800 rounded-xl text-red-300">Error: ${err.message}</div>`;
+      const summaryEl = document.getElementById('photo-upload-summary');
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          Siap diunggah: <strong class="text-amber-400 font-mono">${totalLocal} Foto Lokal</strong> 
+          • Tersimpan di Server: <strong class="text-emerald-400 font-mono">${totalServer} Foto</strong>
+        `;
       }
     }
 
-    function renderPhotoCards(photos, foundCount) {
-      const box = document.getElementById('photo-preview-box');
-      if (!box) return;
+    // ==========================================
+    // SINGLE PHOTO FILE PICKER
+    // ==========================================
+    function chooseSinglePhoto(funcloc, progress) {
+      targetUploadSlot = { funcloc, progress };
+      const input = document.getElementById('single-photo-input');
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    }
+
+    function handleSinglePhotoSelected(event) {
+      const file = event.target.files[0];
+      if (!file || !targetUploadSlot) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const dataUrl = e.target.result;
+        const b64 = dataUrl.split(',')[1] || '';
+        const key = `${targetUploadSlot.funcloc}_${targetUploadSlot.progress}`;
+
+        assetPhotosState[key] = {
+          funcloc: targetUploadSlot.funcloc,
+          progress: targetUploadSlot.progress,
+          source: 'local',
+          url: dataUrl,
+          b64: b64,
+          filename: file.name,
+          size: `${(file.size / 1024).toFixed(1)} KB`
+        };
+
+        log(`[FOTO] File '${file.name}' dipilih untuk [${targetUploadSlot.funcloc}] ${targetUploadSlot.progress}%.`);
+        targetUploadSlot = null;
+        renderAssetPhotoGrid();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function deleteSinglePhoto(funcloc, progress) {
+      const key = `${funcloc}_${progress}`;
+      if (assetPhotosState[key]) {
+        delete assetPhotosState[key];
+        log(`[FOTO] Foto lokal untuk [${funcloc}] ${progress}% dihapus.`);
+        renderAssetPhotoGrid();
+      }
+    }
+
+    // ==========================================
+    // FOLDER AUTO-FILL ENGINE
+    // ==========================================
+    async function scanFolderPhotos() {
+      const folderInput = document.getElementById('photo-folder-input');
+      const folder = (folderInput ? folderInput.value : '').trim();
+      const previewBox = document.getElementById('folder-preview-box');
+      if (!previewBox) return;
+
+      if (!folder) {
+        previewBox.innerHTML = '<div class="text-slate-400 text-center py-2 text-[11px]">Masukkan path folder di atas lalu klik "Cek Foto Folder" untuk memindai berkas foto.</div>';
+        scannedFolderPhotos = [];
+        return;
+      }
+
+      previewBox.innerHTML = '<div class="py-3 text-center text-slate-400 text-xs animate-pulse">Memindai folder foto di komputer/jaringan...</div>';
+
+      try {
+        const assetList = getActiveAssetList();
+        const firstFl = assetList[0]?.id || '';
+        const res = await fetch(`/api/scan-photos?folder=${encodeURIComponent(folder)}&funcloc=${encodeURIComponent(firstFl)}`);
+        const data = await res.json();
+        if (data.status === 200) {
+          scannedFolderPhotos = data.photos || [];
+          renderFolderPreviewStrip(scannedFolderPhotos, data.found_count);
+          log(`[SCAN] Terdeteksi ${data.found_count} dari 3 foto di folder: ${folder}`);
+        } else {
+          previewBox.innerHTML = `
+            <div class="p-2.5 bg-red-950/40 border border-red-800 rounded-xl text-red-300 text-xs">
+              <div class="font-bold">Folder Tidak Ditemukan:</div>
+              <div class="text-[11px] font-mono mt-0.5">${data.message || folder}</div>
+            </div>`;
+          log(`[!] Scan folder gagal: ${data.message}`);
+        }
+      } catch (err) {
+        previewBox.innerHTML = `<div class="p-2.5 bg-red-950/40 border border-red-800 rounded-xl text-red-300 text-xs">Error: ${err.message}</div>`;
+      }
+    }
+
+    function renderFolderPreviewStrip(photos, foundCount) {
+      const previewBox = document.getElementById('folder-preview-box');
+      if (!previewBox) return;
 
       if (!photos || photos.length === 0) {
-        box.innerHTML = '<div class="text-slate-400 py-4 text-center">Tidak ada foto ditemukan.</div>';
+        previewBox.innerHTML = '<div class="text-slate-400 text-center py-2 text-[11px]">Tidak ada foto ditemukan di folder tersebut.</div>';
         return;
       }
 
       let html = `
-        <div class="flex items-center justify-between mb-2">
-          <div class="font-semibold ${foundCount === 3 ? 'text-emerald-400' : 'text-amber-400'} flex items-center gap-1.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2 pb-1.5 border-b border-slate-800">
+          <div class="text-xs font-semibold ${foundCount === 3 ? 'text-emerald-400' : 'text-amber-400'} flex items-center gap-1.5">
             <span>${foundCount === 3 ? '✓' : '⚠️'}</span>
-            <span>${foundCount} dari 3 Foto Terdeteksi di Komputer / Drive Z:</span>
+            <span>Terdeteksi ${foundCount} dari 3 foto di folder</span>
           </div>
-          <span class="text-[11px] text-slate-400 hidden sm:inline">Klik foto untuk perbesar (Foto Viewer)</span>
+          <button onclick="applyFolderToAllAssets()" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded text-[11px] font-bold shadow flex items-center gap-1">
+            <span>⚡</span> Terapkan ke Seluruh Baris Aset
+          </button>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
       `;
 
-      photos.forEach((ph, idx) => {
-        const badgeColor = ph.progress === 0 
-          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' 
-          : (ph.progress === 50 ? 'bg-blue-500/20 text-blue-300 border-blue-500/40' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40');
-
+      photos.forEach(ph => {
         if (ph.found) {
           html += `
-            <div class="group bg-slate-800/90 hover:bg-slate-800 border border-slate-700 hover:border-blue-500/60 rounded-xl overflow-hidden shadow transition-all flex flex-col">
-              <div class="px-3 py-1.5 bg-slate-900/90 border-b border-slate-700/60 flex items-center justify-between">
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${badgeColor}">
-                  ${ph.label}
-                </span>
-                <span class="text-[10px] font-mono text-slate-400">${ph.size}</span>
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg p-2 flex items-center gap-2">
+              <div class="w-12 h-10 rounded bg-slate-950 overflow-hidden flex-shrink-0">
+                <img src="${ph.url}" alt="${ph.label}" class="w-full h-full object-cover">
               </div>
-
-              <!-- Thumbnail with Click to View -->
-              <div class="relative aspect-[4/3] bg-slate-950 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openPhotoViewer(${idx}, 'local')">
-                <img src="${ph.url}" alt="${ph.label}" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy">
-                
-                <div class="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 backdrop-blur-[1px]">
-                  <span class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center text-base shadow-lg">🔍</span>
-                  <span class="text-[11px] font-semibold text-white">Buka Foto Viewer</span>
-                </div>
-              </div>
-
-              <div class="p-2.5 bg-slate-900/60 border-t border-slate-700/60 flex items-center justify-between mt-auto">
-                <div class="truncate mr-2">
-                  <div class="font-mono text-xs font-bold text-white truncate" title="${ph.filename}">${ph.filename}</div>
-                  <div class="text-[10px] text-emerald-400">✓ Siap Diunggah</div>
-                </div>
-                <button onclick="openPhotoViewer(${idx}, 'local')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold shadow transition flex items-center gap-1 flex-shrink-0">
-                  <span>🔍</span> Lihat
-                </button>
+              <div class="truncate text-[11px]">
+                <div class="font-bold text-white">${ph.label}</div>
+                <div class="text-[10px] text-slate-400 font-mono truncate">${ph.filename} (${ph.size})</div>
               </div>
             </div>
           `;
         } else {
           html += `
-            <div class="bg-slate-800/30 border border-dashed border-slate-700 rounded-xl overflow-hidden flex flex-col">
-              <div class="px-3 py-1.5 bg-slate-900/30 border-b border-slate-700/40 flex items-center justify-between">
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${badgeColor}">
-                  ${ph.label}
-                </span>
-                <span class="text-[10px] text-rose-400">Belum Ada</span>
-              </div>
-              <div class="aspect-[4/3] bg-slate-950/30 flex flex-col items-center justify-center text-slate-500 p-4 text-center">
-                <span class="text-3xl mb-1 opacity-40">📷</span>
-                <div class="text-xs font-medium text-slate-400">Berkas Tidak Ditemukan</div>
-                <div class="text-[10px] text-slate-500 mt-1 font-mono">${ph.progress}.jpg / ${ph.progress}.png</div>
-              </div>
-              <div class="p-2.5 bg-slate-900/30 border-t border-slate-700/40 text-[10px] text-slate-500 text-center mt-auto">
-                Letakkan di folder target
+            <div class="bg-slate-900/40 border border-dashed border-slate-800 rounded-lg p-2 flex items-center gap-2 text-slate-500 text-[11px]">
+              <span class="text-base opacity-40">✕</span>
+              <div>
+                <div>${ph.label}</div>
+                <div class="text-[10px] text-rose-400">Berkas tidak ada</div>
               </div>
             </div>
           `;
         }
       });
 
-      html += '</div>';
-      box.innerHTML = html;
+      html += `</div>`;
+      previewBox.innerHTML = html;
     }
 
-    function renderServerPhotos(serverImages) {
-      const box = document.getElementById('server-photos-box');
-      const listEl = document.getElementById('server-photos-list');
-      if (!box || !listEl) return;
-
-      if (!serverImages || serverImages.length === 0) {
-        box.classList.add('hidden');
+    function applyFolderToAllAssets() {
+      if (!scannedFolderPhotos || scannedFolderPhotos.length === 0) {
+        alert('Silakan Cek Foto Folder terlebih dahulu.');
+        return;
+      }
+      const foundPhotos = scannedFolderPhotos.filter(p => p.found && p.b64);
+      if (foundPhotos.length === 0) {
+        alert('Tidak ada berkas foto valid (0.jpg, 50.jpg, 100.jpg) di folder.');
         return;
       }
 
-      box.classList.remove('hidden');
-      serverPhotos = serverImages.map((s, idx) => ({
-        progress: s.progress,
-        label: `${s.progress}% (${s.progress === 0 ? 'Sebelum' : (s.progress === 50 ? 'Proses' : 'Selesai')})`,
-        filename: `${s.funcloc || 'ASET'}-kegiatan-${s.progress}.jpg`,
-        path: s.image,
-        size: 'Cloud KAI',
-        url: `/api/proxy-image?url=${encodeURIComponent(s.image)}`,
-        found: true
+      const assetList = getActiveAssetList();
+      let count = 0;
+
+      assetList.forEach(asset => {
+        foundPhotos.forEach(p => {
+          const key = `${asset.id}_${p.progress}`;
+          assetPhotosState[key] = {
+            funcloc: asset.id,
+            progress: p.progress,
+            source: 'local',
+            url: p.url,
+            b64: p.b64,
+            filename: p.filename,
+            size: p.size
+          };
+          count++;
+        });
+      });
+
+      log(`[FOTO] ${count} foto dari folder berhasil diterapkan ke seluruh ${assetList.length} aset.`);
+      renderAssetPhotoGrid();
+    }
+
+    function applyFolderToSpecificAsset(funcloc) {
+      if (!scannedFolderPhotos || scannedFolderPhotos.length === 0) {
+        alert('Silakan Cek Foto Folder terlebih dahulu.');
+        return;
+      }
+      const foundPhotos = scannedFolderPhotos.filter(p => p.found && p.b64);
+      if (foundPhotos.length === 0) {
+        alert('Tidak ada berkas foto valid di folder.');
+        return;
+      }
+
+      foundPhotos.forEach(p => {
+        const key = `${funcloc}_${p.progress}`;
+        assetPhotosState[key] = {
+          funcloc: funcloc,
+          progress: p.progress,
+          source: 'local',
+          url: p.url,
+          b64: p.b64,
+          filename: p.filename,
+          size: p.size
+        };
+      });
+
+      log(`[FOTO] Foto dari folder berhasil diterapkan ke aset [${funcloc}].`);
+      renderAssetPhotoGrid();
+    }
+
+    // ==========================================
+    // UPLOAD PHOTOS TO SERVER KAI
+    // ==========================================
+    async function executeUploadPhotos() {
+      if (!activeHid) {
+        alert('Pilih Work Order terlebih dahulu.');
+        return;
+      }
+
+      const localItems = Object.values(assetPhotosState).filter(p => p.source === 'local' && p.b64);
+      if (localItems.length === 0) {
+        alert('Tidak ada foto lokal baru yang siap diunggah. Silakan pilih foto atau gunakan folder.');
+        return;
+      }
+
+      const payloadImages = localItems.map(p => ({
+        funcloc: p.funcloc,
+        progress: p.progress,
+        image: p.b64
       }));
 
-      listEl.innerHTML = '';
-      serverPhotos.forEach((ph, idx) => {
-        const card = document.createElement('div');
-        card.className = 'group bg-slate-800 border border-slate-700 hover:border-emerald-500/60 rounded-xl overflow-hidden shadow cursor-pointer transition flex flex-col';
-        card.onclick = () => openPhotoViewer(idx, 'server');
-        card.innerHTML = `
-          <div class="px-3 py-1.5 bg-slate-900/90 border-b border-slate-700 text-[10px] font-bold text-emerald-400 flex justify-between items-center">
-            <span>✓ Cloud P3-STE</span>
-            <span class="text-slate-400 font-mono">${ph.label}</span>
-          </div>
-          <div class="aspect-[4/3] bg-slate-950 relative overflow-hidden flex items-center justify-center">
-            <img src="${ph.url}" alt="${ph.label}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy">
-            <div class="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 backdrop-blur-[1px]">
-              <span class="px-3 py-1.5 bg-emerald-600 text-white text-xs font-bold rounded-lg shadow">🔍 Buka Foto Viewer</span>
-            </div>
-          </div>
-          <div class="p-2.5 bg-slate-900/70 border-t border-slate-700 flex items-center justify-between text-[11px]">
-            <span class="text-slate-300 font-mono truncate max-w-[130px]">${ph.filename}</span>
-            <button onclick="event.stopPropagation(); openPhotoViewer(${idx}, 'server')" class="px-2 py-0.5 bg-emerald-600/80 hover:bg-emerald-600 text-white rounded text-[10px] font-semibold">Lihat</button>
-          </div>
-        `;
-        listEl.appendChild(card);
-      });
+      log(`Mengunggah ${payloadImages.length} foto ke server KAI P3-STE ...`);
+      try {
+        const res = await fetch('/api/upload-photos', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            hid: activeHid,
+            images: payloadImages
+          })
+        });
+        const d = await res.json();
+        if (d.status === 200) {
+          log(`[🏆] BERHASIL! ${d.uploaded_count || payloadImages.length} foto dokumentasi tersimpan di server KAI!`);
+          await loadActiveWODetail(activeHid);
+        } else {
+          log(`[!] Upload Gagal: ${d.message}`);
+          alert(`Upload Gagal: ${d.message}`);
+        }
+      } catch (e) {
+        log(`[!] Error: ${e.message}`);
+        alert(`Error: ${e.message}`);
+      }
+    }
+
+    function openPhotoViewerBySlot(funcloc, progress) {
+      const key = `${funcloc}_${progress}`;
+      const ph = assetPhotosState[key];
+      if (!ph) return;
+
+      activeViewerList = Object.values(assetPhotosState).map(p => ({
+        label: `${p.funcloc} - ${p.progress}% (${p.progress === 0 ? 'Sebelum' : (p.progress === 50 ? 'Proses' : 'Selesai')})`,
+        filename: p.filename || `${p.funcloc}-${p.progress}%.jpg`,
+        path: p.source === 'server' ? 'Server Cloud KAI' : (p.filename || 'File Komputer'),
+        size: p.size || '-',
+        url: p.url,
+        progress: p.progress
+      }));
+
+      const foundIdx = activeViewerList.findIndex(item => item.url === ph.url);
+      currentPhotoIdx = foundIdx !== -1 ? foundIdx : 0;
+      currentZoom = 1.0;
+
+      const modal = document.getElementById('photo-viewer-modal');
+      if (modal) modal.classList.remove('hidden');
+      updatePhotoViewerContent();
+      document.body.style.overflow = 'hidden';
     }
 
     // ==========================================
@@ -1554,42 +1833,7 @@
       else if (e.key === '-') pvZoom(-0.25);
     });
 
-    async function executeUploadPhotos() {
-      if (!activeHid) {
-        alert('Pilih Work Order terlebih dahulu.');
-        return;
-      }
-      const folderInput = document.getElementById('photo-folder-input');
-      const folder = (folderInput ? folderInput.value : '').trim();
-      if (!folder) {
-        alert('Silakan masukkan path folder foto terlebih dahulu.');
-        return;
-      }
-      const fl = (activeDetail.funcloc && activeDetail.funcloc.length > 0) ? activeDetail.funcloc[0].id : '';
-      log(`Mengirim foto dari: ${folder} ...`);
-      try {
-        const res = await fetch('/api/upload-photos', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            hid: activeHid,
-            folder: folder,
-            funcloc: fl,
-            progress: [0, 50, 100]
-          })
-        });
-        const d = await res.json();
-        if (d.status === 200) {
-          log(`[🏆] BERHASIL! ${d.uploaded_count || 3} Foto dokumentasi tersimpan di server KAI!`);
-          // Segarkan detail WO agar foto server langsung muncul di viewer
-          await loadActiveWODetail(activeHid);
-        } else {
-          log(`[!] Upload Gagal: ${d.message}`);
-        }
-      } catch (e) {
-        log(`[!] Error: ${e.message}`);
-      }
-    }
+
 
     async function saveChecklist(type) {
       if (!activeHid) {
