@@ -89,20 +89,48 @@ class P3SteHandler(BaseHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
         self.end_headers()
 
-    def do_GET(self):
-        # Path resolution: mendukung localhost dan reverse-proxy / serverless rewrite (Vercel)
-        raw_path = self.headers.get('x-forwarded-uri') or self.headers.get('x-matched-path') or self.path
-        parsed = urllib.parse.urlparse(raw_path)
-        path = parsed.path
-        qs = urllib.parse.parse_qs(parsed.query)
-        if (path in ['/api/index.py', '/api/index', '/api', '/api/']) and 'path' in qs:
-            sub = qs['path'][0]
-            if sub.startswith('api/') or sub.startswith('/api/'):
+    def resolve_request_path(self):
+        """
+        Mendeteksi rute API yang diminta, baik di localhost maupun di Vercel Serverless.
+        Mendukung rute langsung, x-forwarded-uri, query __path/path, dan fallback Vercel.
+        """
+        parsed_self = urllib.parse.urlparse(self.path)
+        path = parsed_self.path
+        qs = urllib.parse.parse_qs(parsed_self.query)
+
+        # Periksa x-forwarded-uri (URL asli dari browser jika di-proxy)
+        fwd_uri = self.headers.get('x-forwarded-uri')
+        if fwd_uri:
+            parsed_fwd = urllib.parse.urlparse(fwd_uri)
+            if parsed_fwd.path and parsed_fwd.path not in ['/api/index', '/api/index.py', '/api', '/api/']:
+                path = parsed_fwd.path
+                fwd_qs = urllib.parse.parse_qs(parsed_fwd.query)
+                for k, v in fwd_qs.items():
+                    if k not in qs:
+                        qs[k] = v
+
+        # Jika path masih /api/index atau /api/index.py, ambil sub-path dari query param __path atau path
+        if path in ['/api/index.py', '/api/index', '/api', '/api/']:
+            sub = qs.get('__path', qs.get('path', ['']))[0]
+            if sub:
                 path = '/' + sub.lstrip('/')
-            else:
-                path = f"/api/{sub.lstrip('/')}"
-        elif not path.startswith('/api/') and (self.headers.get('x-forwarded-uri') or self.headers.get('x-matched-path')):
-            path = f"/api/{path.lstrip('/')}"
+                if not path.startswith('/api/'):
+                    path = f"/api/{path.lstrip('/')}"
+
+        return path, qs
+
+    def do_GET(self):
+        path, qs = self.resolve_request_path()
+
+        # Root API status
+        if path in ['/api', '/api/', '/api/index', '/api/index.py']:
+            self.send_json({
+                'status': 200,
+                'service': 'P3-STE API Serverless Engine',
+                'logged_in': bool(client.token),
+                'active_user': client.user_data
+            })
+            return
 
         # 1. API Status / Auth
         if path == '/api/status':
@@ -389,18 +417,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_POST(self):
-        raw_path = self.headers.get('x-forwarded-uri') or self.headers.get('x-matched-path') or self.path
-        parsed = urllib.parse.urlparse(raw_path)
-        path = parsed.path
-        qs = urllib.parse.parse_qs(parsed.query)
-        if (path in ['/api/index.py', '/api/index', '/api', '/api/']) and 'path' in qs:
-            sub = qs['path'][0]
-            if sub.startswith('api/') or sub.startswith('/api/'):
-                path = '/' + sub.lstrip('/')
-            else:
-                path = f"/api/{sub.lstrip('/')}"
-        elif not path.startswith('/api/') and (self.headers.get('x-forwarded-uri') or self.headers.get('x-matched-path')):
-            path = f"/api/{path.lstrip('/')}"
+        path, qs = self.resolve_request_path()
         length = int(self.headers.get('Content-Length', 0))
         body = self.rfile.read(length)
         data = json.loads(body.decode('utf-8')) if body else {}
