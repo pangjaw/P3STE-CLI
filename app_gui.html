@@ -755,7 +755,7 @@
                 <option value="Rusak" ${it.current_result === 'Rusak' ? 'selected' : ''}>Rusak</option>
               </select>
             ` : `
-              <input type="text" value="${it.current_result || '220'}" onchange="currentItems[${idx}].current_result = this.value" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-center text-amber-300 font-mono font-bold focus:border-orange-500">
+              <input type="text" value="${it.current_result !== undefined && it.current_result !== null ? it.current_result : (it.reference && it.reference !== '-' ? it.reference : '')}" onchange="currentItems[${idx}].current_result = this.value" class="w-28 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-center text-amber-300 font-mono font-bold focus:border-orange-500">
             `)}
           </td>
         `;
@@ -809,12 +809,34 @@
           const d = await res.json();
           if (d.status === 200) {
             const importedItems = d.items || [];
-            // Cocokkan hasil import ke tabel saat ini
+            // Cocokkan hasil import ke tabel secara akurat (item_id + funcloc)
             let matchCount = 0;
+            const matchedIndices = new Set();
+
             importedItems.forEach(imp => {
-              const target = currentItems.find(c => String(c.item_id) === String(imp.id));
-              if (target) {
-                target.current_result = imp.result;
+              const impId = String(imp.id);
+              const impFl = (imp.funcloc || '').trim().toUpperCase();
+
+              // 1. Coba cari target yang cocok persis: item_id DAN funcloc (agar multi-aset tidak tertukar)
+              let targetIdx = currentItems.findIndex((c, idx) => 
+                !matchedIndices.has(idx) &&
+                c.result_type &&
+                String(c.item_id) === impId &&
+                (impFl && c.funcloc && String(c.funcloc).trim().toUpperCase() === impFl)
+              );
+
+              // 2. Fallback jika funcloc tidak cocok atau kosong, cocokkan berdasarkan item_id pertama yang belum terisi
+              if (targetIdx === -1) {
+                targetIdx = currentItems.findIndex((c, idx) => 
+                  !matchedIndices.has(idx) &&
+                  c.result_type &&
+                  String(c.item_id) === impId
+                );
+              }
+
+              if (targetIdx !== -1) {
+                matchedIndices.add(targetIdx);
+                currentItems[targetIdx].current_result = imp.result;
                 matchCount++;
               }
             });
