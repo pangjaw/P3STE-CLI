@@ -225,7 +225,7 @@
         <div class="flex border-b border-slate-700 bg-slate-900/30 px-4 pt-2 gap-2 text-xs">
           <button id="btn-tab-1" onclick="setTab(1)" class="tab-btn px-4 py-2 rounded-t-xl border-b-2 border-orange-500 text-white font-semibold bg-slate-800">📋 Butir Form</button>
           <button id="btn-tab-2" onclick="setTab(2)" class="tab-btn px-4 py-2 rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-white">📸 Upload 3 Foto (0, 50, 100%)</button>
-          <button id="btn-tab-3" onclick="setTab(3)" class="tab-btn px-4 py-2 rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-white">📝 Evaluasi & PPKA</button>
+          <button id="btn-tab-3" onclick="setTab(3)" class="tab-btn px-4 py-2 rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-white">📝 Evaluasi, PPKA & Lokasi GPS</button>
         </div>
 
         <!-- Tab 1: Checklist Items -->
@@ -322,9 +322,12 @@
 
         <!-- Tab 3: Evaluasi & PPKA -->
         <div id="tab-3" class="tab-pane p-5 space-y-4 hidden text-xs">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Box 1: PPKA -->
             <div class="space-y-3 p-4 bg-slate-900/60 border border-slate-700 rounded-xl">
-              <div class="font-bold text-orange-400">Pengesahan PPKA</div>
+              <div class="font-bold text-orange-400 flex items-center gap-1.5">
+                <span>👮</span> Pengesahan PPKA
+              </div>
               <div>
                 <label class="text-slate-400">NIPP PPKA Organik:</label>
                 <input type="text" id="ppka-nipp" value="" placeholder="Masukkan NIPP PPKA Organik..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-white font-mono mt-1">
@@ -332,8 +335,11 @@
               </div>
             </div>
 
+            <!-- Box 2: Evaluasi -->
             <div class="space-y-3 p-4 bg-slate-900/60 border border-slate-700 rounded-xl">
-              <div class="font-bold text-blue-400">Evaluasi / Menu Kegiatan</div>
+              <div class="font-bold text-blue-400 flex items-center gap-1.5">
+                <span>📝</span> Evaluasi / Menu Kegiatan
+              </div>
               <div>
                 <label class="text-slate-400">Hasil Penilaian:</label>
                 <select id="kegiatan-res" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white mt-1">
@@ -345,6 +351,34 @@
               <div>
                 <label class="text-slate-400">Penggantian Komponen:</label>
                 <input type="text" id="kegiatan-comp" value="" placeholder="Penggantian komponen atau - ..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white mt-1">
+              </div>
+            </div>
+
+            <!-- Box 3: Lokasi Geotagging GPS -->
+            <div class="space-y-3 p-4 bg-slate-900/60 border border-slate-700 rounded-xl">
+              <div class="flex items-center justify-between">
+                <div class="font-bold text-emerald-400 flex items-center gap-1.5">
+                  <span>📍</span> Lokasi GPS (Geotagging)
+                </div>
+                <span id="gps-status-badge" class="text-[10px] bg-slate-800 border border-slate-700 text-slate-400 px-2 py-0.5 rounded font-mono">Siap</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] text-slate-400">Latitude:</label>
+                  <input type="text" id="gps-latitude" value="-6.597140" placeholder="-6.xxxxx" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white font-mono text-xs mt-1">
+                </div>
+                <div>
+                  <label class="text-[11px] text-slate-400">Longitude:</label>
+                  <input type="text" id="gps-longitude" value="106.790510" placeholder="106.xxxxx" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white font-mono text-xs mt-1">
+                </div>
+              </div>
+              <div class="flex gap-1.5 pt-1">
+                <button type="button" onclick="detectDeviceLocation()" class="flex-1 py-1.5 px-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded text-[11px] font-semibold flex items-center justify-center gap-1 transition shadow">
+                  <span>🎯</span> Ambil GPS Perangkat
+                </button>
+                <button type="button" onclick="presetLocationBogor()" class="py-1.5 px-2.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded text-[11px] font-semibold" title="Set ke Preset Stasiun Bogor (-6.597140, 106.790510)">
+                  BOO
+                </button>
               </div>
             </div>
           </div>
@@ -485,6 +519,15 @@
           <div class="flex items-center justify-between text-[11px]">
             <span class="text-slate-400">Total Durasi:</span>
             <span class="font-mono text-emerald-300 font-bold" id="cfm-work-total">15 Menit</span>
+          </div>
+        </div>
+
+        <!-- Lokasi Geotagging GPS -->
+        <div class="p-2.5 bg-slate-900/80 border border-slate-700/70 rounded-xl space-y-1">
+          <div class="text-[10px] text-emerald-400 uppercase font-semibold">Lokasi Geotagging (GPS)</div>
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-400">Koordinat:</span>
+            <span class="font-mono text-emerald-300 font-bold" id="cfm-location">-6.597140, 106.790510</span>
           </div>
         </div>
       </div>
@@ -1258,6 +1301,11 @@
         document.getElementById('cfm-work-total').innerText = `${totalMin} Menit (${info.orderConf.length} Aset)`;
       }
 
+      const lat = info.lat || document.getElementById('gps-latitude')?.value || '-6.597140';
+      const lon = info.lon || document.getElementById('gps-longitude')?.value || '106.790510';
+      const locEl = document.getElementById('cfm-location');
+      if (locEl) locEl.innerText = `${lat}, ${lon}`;
+
       modal.classList.remove('hidden');
     }
 
@@ -1278,7 +1326,9 @@
         await executeSavePayload({
           isFinal: true,
           orderConf: pendingFinalPayload.orderConf,
-          selectedPNC: pendingFinalPayload.pnc
+          selectedPNC: pendingFinalPayload.pnc,
+          lat: pendingFinalPayload.lat,
+          lon: pendingFinalPayload.lon
         });
       } finally {
         if (btn) {
@@ -1848,6 +1898,8 @@
       const orderConfPayload = calculateWorkSchedule(activeDate, startTimeVal, durationVal);
       const ppkaNipp = document.getElementById('ppka-nipp')?.value || '';
       const activeNo = document.getElementById('active-wo-title')?.innerText || `WO #${activeHid}`;
+      const latVal = document.getElementById('gps-latitude')?.value || '-6.597140';
+      const lonVal = document.getElementById('gps-longitude')?.value || '106.790510';
 
       if (isFinal) {
         showFinalConfirmationModal({
@@ -1858,7 +1910,9 @@
           ppka: ppkaNipp,
           startTime: startTimeVal,
           duration: durationVal,
-          orderConf: orderConfPayload
+          orderConf: orderConfPayload,
+          lat: latVal,
+          lon: lonVal
         });
         return;
       }
@@ -1866,11 +1920,13 @@
       await executeSavePayload({
         isFinal: false,
         orderConf: orderConfPayload,
-        selectedPNC: selectedPNC
+        selectedPNC: selectedPNC,
+        lat: latVal,
+        lon: lonVal
       });
     }
 
-    async function executeSavePayload({ isFinal, orderConf, selectedPNC }) {
+    async function executeSavePayload({ isFinal, orderConf, selectedPNC, lat, lon }) {
       const itemsPayload = currentItems.map(it => ({ id: it.item_id, result: it.current_result || 'Ya' }));
       const evaluation = {
         result: document.getElementById('kegiatan-res')?.value || 'baik',
@@ -1880,6 +1936,8 @@
       };
       const ppka = { type: 'organic', nipp: document.getElementById('ppka-nipp')?.value || '' };
       const lastEndTime = orderConf && orderConf.length > 0 ? orderConf[orderConf.length - 1].actual_end_date : null;
+      const latSubmit = lat || document.getElementById('gps-latitude')?.value || '-6.597140';
+      const lonSubmit = lon || document.getElementById('gps-longitude')?.value || '106.790510';
 
       log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI KE KARES' : 'DRAFT'}) ...`);
       try {
@@ -1895,7 +1953,9 @@
             order_confirmation: orderConf,
             submit_date: isFinal ? (lastEndTime || `${activeDate || '2026-11-07'} 07:15:00`) : null,
             base_date: activeDate || new Date().toISOString().split('T')[0],
-            wo_title: activeTitle
+            wo_title: activeTitle,
+            latitude: latSubmit,
+            longitude: lonSubmit
           })
         });
         const d = await res.json();
@@ -1917,6 +1977,66 @@
         log(`[!] Error koneksi: ${e.message}`);
         alert(`Terjadi kesalahan koneksi: ${e.message}`);
       }
+    }
+
+    // ==========================================
+    // GEOLOCATION (GPS) ENGINE
+    // ==========================================
+    function detectDeviceLocation() {
+      const badge = document.getElementById('gps-status-badge');
+      if (!navigator.geolocation) {
+        if (badge) {
+          badge.innerText = 'GPS Tidak Didukung';
+          badge.className = 'text-[10px] bg-rose-950 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded font-mono';
+        }
+        alert('Browser ini tidak mendukung Geolocation API.');
+        return;
+      }
+
+      if (badge) {
+        badge.innerText = 'Mendeteksi...';
+        badge.className = 'text-[10px] bg-amber-950 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded font-mono animate-pulse';
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude.toFixed(6);
+          const lon = pos.coords.longitude.toFixed(6);
+          const acc = Math.round(pos.coords.accuracy || 0);
+
+          const elLat = document.getElementById('gps-latitude');
+          const elLon = document.getElementById('gps-longitude');
+          if (elLat) elLat.value = lat;
+          if (elLon) elLon.value = lon;
+
+          if (badge) {
+            badge.innerText = `✓ Akurat (±${acc}m)`;
+            badge.className = 'text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded font-mono font-bold';
+          }
+          log(`[GPS] Lokasi perangkat terdeteksi: ${lat}, ${lon} (Akurasi: ±${acc}m)`);
+        },
+        (err) => {
+          if (badge) {
+            badge.innerText = 'Gagal Deteksi';
+            badge.className = 'text-[10px] bg-rose-950 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded font-mono';
+          }
+          log(`[!] Gagal mendeteksi GPS: ${err.message}. Menggunakan koordinat manual/preset.`);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    }
+
+    function presetLocationBogor() {
+      const elLat = document.getElementById('gps-latitude');
+      const elLon = document.getElementById('gps-longitude');
+      if (elLat) elLat.value = '-6.597140';
+      if (elLon) elLon.value = '106.790510';
+      const badge = document.getElementById('gps-status-badge');
+      if (badge) {
+        badge.innerText = 'Preset BOO';
+        badge.className = 'text-[10px] bg-blue-950 text-blue-300 border border-blue-500/40 px-2 py-0.5 rounded font-mono';
+      }
+      log('[GPS] Menggunakan koordinat preset Stasiun Bogor (-6.597140, 106.790510).');
     }
 
     function setTab(num) {

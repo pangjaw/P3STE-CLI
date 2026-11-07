@@ -404,6 +404,11 @@ class P3SteClient:
         if submit_date:
             payload["submit_date"] = str(submit_date)
 
+        if longitude is not None:
+            payload["longitude"] = str(longitude)
+        if latitude is not None:
+            payload["latitude"] = str(latitude)
+
         if image_kegiatan:
             payload["image_kegiatan"] = image_kegiatan
 

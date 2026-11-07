@@ -285,6 +285,8 @@ class P3SteHandler(BaseHTTPRequestHandler):
             submit_date = data.get('submit_date')
             base_date = data.get('base_date', '2026-10-20')
             wo_title = data.get('wo_title', f'WO #{hid}')
+            latitude = data.get('latitude', '-6.597140')
+            longitude = data.get('longitude', '106.790510')
 
             try:
                 res = client.save_checklist(
@@ -294,7 +296,9 @@ class P3SteHandler(BaseHTTPRequestHandler):
                     order_confirmation=order_conf,
                     ppka=ppka,
                     pnc=pnc,
-                    submit_date=submit_date
+                    submit_date=submit_date,
+                    latitude=latitude,
+                    longitude=longitude
                 )
                 if res.get('status') == 200 and order_conf:
                     save_daily_schedule(base_date, hid, wo_title, order_conf)
