@@ -95,9 +95,14 @@ class P3SteHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(raw_path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
-        if (path == '/api/index.py' or path == '/api' or path == '/api/') and 'path' in qs:
+        if (path in ['/api/index.py', '/api/index', '/api', '/api/']) and 'path' in qs:
             sub = qs['path'][0]
-            path = sub if sub.startswith('/') else f"/{sub}"
+            if sub.startswith('api/') or sub.startswith('/api/'):
+                path = '/' + sub.lstrip('/')
+            else:
+                path = f"/api/{sub.lstrip('/')}"
+        elif not path.startswith('/api/') and (self.headers.get('x-forwarded-uri') or self.headers.get('x-matched-path')):
+            path = f"/api/{path.lstrip('/')}"
 
         # 1. API Status / Auth
         if path == '/api/status':
@@ -388,9 +393,14 @@ class P3SteHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(raw_path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
-        if (path == '/api/index.py' or path == '/api' or path == '/api/') and 'path' in qs:
+        if (path in ['/api/index.py', '/api/index', '/api', '/api/']) and 'path' in qs:
             sub = qs['path'][0]
-            path = sub if sub.startswith('/') else f"/{sub}"
+            if sub.startswith('api/') or sub.startswith('/api/'):
+                path = '/' + sub.lstrip('/')
+            else:
+                path = f"/api/{sub.lstrip('/')}"
+        elif not path.startswith('/api/') and (self.headers.get('x-forwarded-uri') or self.headers.get('x-matched-path')):
+            path = f"/api/{path.lstrip('/')}"
         length = int(self.headers.get('Content-Length', 0))
         body = self.rfile.read(length)
         data = json.loads(body.decode('utf-8')) if body else {}

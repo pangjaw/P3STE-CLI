@@ -1,7 +1,12 @@
 {
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60
+    }
+  },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index.py" },
+    { "source": "/api/:match*", "destination": "/api/index" },
     { "source": "/", "destination": "/app_gui.html" },
-    { "source": "/(.*)", "destination": "/app_gui.html" }
+    { "source": "/((?!api/).*)", "destination": "/app_gui.html" }
   ]
 }

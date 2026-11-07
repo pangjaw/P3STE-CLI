@@ -729,6 +729,7 @@
     async function loadAccountsList() {
       try {
         const res = await fetch('/api/accounts');
+        if (!res.ok) return;
         const data = await res.json();
         if (data.status === 200) {
           accountsState = data.accounts || [];
@@ -1069,6 +1070,9 @@
 
       try {
         const res = await fetch(url, { signal });
+        if (!res.ok) {
+          throw new Error(`Server API HTTP ${res.status}`);
+        }
         const data = await res.json();
         const rawItems = data.content?.data || [];
         
