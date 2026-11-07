@@ -363,12 +363,22 @@
               <div id="ppka-organic-section" class="space-y-2">
                 <label class="text-slate-400 block text-[11px]">NIPP PPKA Organik (5 Digit):</label>
                 <div class="flex gap-1.5">
-                  <input type="text" id="ppka-nipp" placeholder="Contoh: 64465..." oninput="persistCurrentKegiatanAndPPKA()" onkeydown="if(event.key==='Enter') confirmPPKAOrganik()" class="flex-1 bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white font-mono text-xs">
+                  <input type="text" id="ppka-nipp" placeholder="Contoh: 49508 atau 64465..." oninput="onPPKANippInput()" onkeydown="if(event.key==='Enter') confirmPPKAOrganik()" class="flex-1 bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white font-mono text-xs">
                   <button type="button" id="btn-confirm-ppka" onclick="confirmPPKAOrganik()" class="px-2.5 py-1 bg-orange-600 hover:bg-orange-500 text-white rounded font-bold text-xs flex items-center gap-1 shadow transition">
                     <span>🔍</span> Konfirmasi
                   </button>
                 </div>
-                <div id="ppka-name-display" class="min-h-[18px] text-[11px] leading-tight"></div>
+                <div id="ppka-name-display" class="min-h-[16px] text-[11px] leading-tight"></div>
+
+                <!-- Input Nama & Jabatan (Bisa terisi otomatis dari server atau diketik langsung jika PPKA Operasi) -->
+                <div>
+                  <label class="text-slate-400 block text-[11px]">Nama Pegawai PPKA:</label>
+                  <input type="text" id="ppka-organic-name" placeholder="Nama Petugas PPKA (misal: FAJAR)..." oninput="persistCurrentKegiatanAndPPKA()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                </div>
+                <div>
+                  <label class="text-slate-400 block text-[11px]">Jabatan / Dinas:</label>
+                  <input type="text" id="ppka-organic-position" value="PPKA Stasiun" placeholder="PPKA Stasiun..." oninput="persistCurrentKegiatanAndPPKA()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                </div>
               </div>
 
               <!-- Form PPKA Non-Organik -->
@@ -1219,10 +1229,12 @@
           } else {
             const nippVal = ppkaData.nipp || '';
             if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = nippVal;
+            if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = ppkaData.name || '';
+            if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = ppkaData.position || 'PPKA Stasiun';
             const nameEl = document.getElementById('ppka-name-display');
             if (nameEl) {
               const name = ppkaData.name || '';
-              const role = ppkaData.position || 'PPKA Organik';
+              const role = ppkaData.position || 'PPKA Stasiun';
               if (name) {
                 nameEl.innerHTML = `<span class="text-emerald-400 font-bold">✓ ${name}</span> <span class="text-slate-400 text-[10px] block">${role}</span>`;
                 confirmedPPKAData = { nipp: nippVal, name: name, position: role };
@@ -1238,6 +1250,8 @@
           if (defaultRadio) defaultRadio.checked = true;
           togglePPKAType('organic');
           if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = '';
+          if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = '';
+          if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = 'PPKA Stasiun';
           if (document.getElementById('ppka-name-display')) document.getElementById('ppka-name-display').innerHTML = '';
           if (document.getElementById('ppka-nonorg-name')) document.getElementById('ppka-nonorg-name').value = '';
           if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = '-';
@@ -2467,6 +2481,43 @@
       }
     }
 
+    function getKnownPPKAMap() {
+      try {
+        return JSON.parse(localStorage.getItem('p3ste_known_ppka_map')) || {
+          "49508": { "name": "FAJAR", "position": "PPKA Stasiun" }
+        };
+      } catch (e) {
+        return { "49508": { "name": "FAJAR", "position": "PPKA Stasiun" } };
+      }
+    }
+
+    function saveKnownPPKA(nipp, name, position) {
+      if (!nipp || !name) return;
+      try {
+        const map = getKnownPPKAMap();
+        map[String(nipp).trim()] = {
+          name: String(name).trim(),
+          position: String(position || 'PPKA Stasiun').trim()
+        };
+        localStorage.setItem('p3ste_known_ppka_map', JSON.stringify(map));
+      } catch (e) {}
+    }
+
+    function onPPKANippInput() {
+      const nipp = (document.getElementById('ppka-nipp')?.value || '').trim();
+      const map = getKnownPPKAMap();
+      if (map[nipp]) {
+        const item = map[nipp];
+        if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = item.name;
+        if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = item.position;
+        const displayEl = document.getElementById('ppka-name-display');
+        if (displayEl) {
+          displayEl.innerHTML = `<span class="text-emerald-400 font-bold">✓ ${item.name}</span> <span class="text-slate-400 text-[10px]">(${item.position})</span>`;
+        }
+      }
+      persistCurrentKegiatanAndPPKA();
+    }
+
     function persistCurrentKegiatanAndPPKA() {
       if (!activeHid) return;
       try {
@@ -2491,12 +2542,17 @@
           };
         } else {
           const nippVal = (document.getElementById('ppka-nipp')?.value || '').trim();
+          const nameVal = (document.getElementById('ppka-organic-name')?.value || '').trim() || (confirmedPPKAData?.name || (nippVal ? `PPKA ${nippVal}` : ''));
+          const posVal = (document.getElementById('ppka-organic-position')?.value || '').trim() || (confirmedPPKAData?.position || 'PPKA Stasiun');
           ppkaPayload = {
             type: 'organic',
             nipp: nippVal,
-            name: confirmedPPKAData?.name || (nippVal ? `PPKA ${nippVal}` : ''),
-            position: confirmedPPKAData?.position || 'PPKA Organik'
+            name: nameVal,
+            position: posVal
           };
+          if (nippVal && nameVal) {
+            saveKnownPPKA(nippVal, nameVal, posVal);
+          }
         }
         localStorage.setItem('p3ste_ppka_' + activeHid, JSON.stringify(ppkaPayload));
       } catch (err) {}
@@ -2513,6 +2569,14 @@
         return;
       }
 
+      // Cek memori lokal terlebih dahulu (seperti 49508 Fajar)
+      const map = getKnownPPKAMap();
+      if (map[nipp]) {
+        const item = map[nipp];
+        if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = item.name;
+        if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = item.position;
+      }
+
       if (displayEl) {
         displayEl.innerHTML = '<span class="text-amber-400 font-semibold animate-pulse">⏳ Memverifikasi ke database KAI...</span>';
       }
@@ -2523,26 +2587,41 @@
         const data = await res.json();
         if (res.ok && data.found && data.data) {
           confirmedPPKAData = data.data;
+          if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = data.data.name;
+          if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = data.data.position || 'PPKA Stasiun';
+          saveKnownPPKA(nipp, data.data.name, data.data.position);
           if (displayEl) {
             displayEl.innerHTML = `
-              <span class="text-emerald-400 font-bold">✓ ${data.data.name}</span>
-              <span class="text-slate-400 text-[10px] block">${data.data.position || 'PPKA Organik'}</span>
+              <span class="text-emerald-400 font-bold">✓ Terverifikasi: ${data.data.name}</span>
+              <span class="text-slate-400 text-[10px] block">${data.data.position || 'PPKA Stasiun'}</span>
             `;
           }
-          log(`[PPKA] Terkonfirmasi: ${data.data.name} (${data.data.position})`);
+          log(`[PPKA] Terkonfirmasi dari server: ${data.data.name} (${data.data.position})`);
         } else {
-          confirmedPPKAData = null;
-          if (displayEl) {
-            displayEl.innerHTML = `<span class="text-rose-400 font-semibold">❌ ${data.message || 'NIPP tidak ditemukan di database KAI'}</span>`;
+          // NIPP PPKA Operasi Stasiun yang tidak terdaftar di daftar Sintelis
+          const currentName = document.getElementById('ppka-organic-name')?.value || (map[nipp]?.name || '');
+          if (currentName) {
+            if (displayEl) {
+              displayEl.innerHTML = `<span class="text-emerald-400 font-semibold">✓ ${currentName} (PPKA Stasiun)</span>`;
+            }
+          } else {
+            if (displayEl) {
+              displayEl.innerHTML = `<span class="text-blue-400 text-[10px]">ℹ️ NIPP Operasi Stasiun. Silakan isi nama PPKA di kotak bawah.</span>`;
+            }
+            document.getElementById('ppka-organic-name')?.focus();
           }
-          log(`[!] Konfirmasi PPKA gagal: NIPP ${nipp} tidak ditemukan.`);
+          log(`[PPKA] NIPP ${nipp}: PPKA Operasional Stasiun.`);
         }
       } catch (err) {
+        const currentName = document.getElementById('ppka-organic-name')?.value || (map[nipp]?.name || '');
         if (displayEl) {
-          displayEl.innerHTML = `<span class="text-rose-400 font-semibold">❌ Gagal koneksi: ${err.message}</span>`;
+          displayEl.innerHTML = currentName 
+            ? `<span class="text-emerald-400 font-semibold">✓ ${currentName}</span>` 
+            : `<span class="text-slate-400 text-[10px]">Silakan isi Nama Pegawai PPKA di bawah.</span>`;
         }
       } finally {
         if (btn) btn.disabled = false;
+        persistCurrentKegiatanAndPPKA();
       }
     }
 
@@ -2563,7 +2642,7 @@
       const ppkaType = document.querySelector('input[name="ppka-type"]:checked')?.value || 'organic';
       const ppkaDisplay = ppkaType === 'non organic'
         ? (document.getElementById('ppka-nonorg-name')?.value || 'PPKA Non-Organik')
-        : (document.getElementById('ppka-nipp')?.value || '');
+        : (document.getElementById('ppka-organic-name')?.value ? `${document.getElementById('ppka-organic-name').value} (${document.getElementById('ppka-nipp')?.value})` : (document.getElementById('ppka-nipp')?.value || ''));
 
       const activeNo = document.getElementById('active-wo-title')?.innerText || `WO #${activeHid}`;
       const latVal = document.getElementById('gps-latitude')?.value || '-6.597140';
@@ -2633,12 +2712,17 @@
         };
       } else {
         const nippVal = (document.getElementById('ppka-nipp')?.value || '').trim();
+        const nameVal = (document.getElementById('ppka-organic-name')?.value || '').trim() || (confirmedPPKAData?.name || (nippVal ? `PPKA ${nippVal}` : ''));
+        const posVal = (document.getElementById('ppka-organic-position')?.value || '').trim() || (confirmedPPKAData?.position || 'PPKA Stasiun');
         ppkaPayload = {
           type: 'organic',
           nipp: nippVal,
-          name: confirmedPPKAData?.name || (nippVal ? `PPKA ${nippVal}` : ''),
-          position: confirmedPPKAData?.position || 'PPKA Organik'
+          name: nameVal,
+          position: posVal
         };
+        if (nippVal && nameVal) {
+          saveKnownPPKA(nippVal, nameVal, posVal);
+        }
       }
       if (activeHid) {
         localStorage.setItem('p3ste_ppka_' + activeHid, JSON.stringify(ppkaPayload));
