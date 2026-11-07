@@ -1122,17 +1122,19 @@
         // 2. Sinkronisasi Personil PNC dari Server (Jika WO sudah ada riwayat pengerjaan)
         if (activeDetail.pnc && activeDetail.pnc.length > 0) {
           const serverNipps = activeDetail.pnc.map(p => String(p.nipp));
-          selectedPncNipps = new Set(serverNipps);
+          const currentList = getStoredPNCList();
           activeDetail.pnc.forEach(p => {
-            if (!availablePncUsers.some(u => String(u.nipp) === String(p.nipp))) {
-              availablePncUsers.push({
-                nipp: p.nipp,
+            if (!currentList.some(u => String(u.nipp) === String(p.nipp))) {
+              currentList.push({
+                nipp: String(p.nipp),
                 name: p.name || `Petugas ${p.nipp}`,
-                role: 'Teknisi'
+                role: 'PNC'
               });
             }
           });
-          renderPncList();
+          localStorage.setItem('p3ste_known_pnc', JSON.stringify(currentList));
+          saveSelectedPNC(serverNipps);
+          renderPNCWidget();
         }
 
         // 3. Sinkronisasi Jam Pengerjaan dari Server jika ada riwayat
