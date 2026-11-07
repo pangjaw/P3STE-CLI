@@ -337,6 +337,14 @@ class P3SteClient:
         resp = self.request_with_retry("GET", url, timeout=15)
         return resp.json()
 
+    def get_team_users(self):
+        """
+        Mengambil daftar rekan personil teknisi / pegawai satu resor dari server KAI (/users)
+        """
+        url = f"{BASE_URL}/users"
+        resp = self.request_with_retry("GET", url, timeout=15)
+        return resp.json()
+
     def save_checklist(self, checklist_header_id, checklist_items, start_time=None, 
                        longitude="106.8", latitude="-6.2", evaluation=None,
                        order_confirmation=None, ppka=None, pnc=None, submit_date=None,

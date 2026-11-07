@@ -235,11 +235,11 @@ def configure_and_send_checklist(client, hid, items_to_save, wo_info=None, evalu
     known_pnc = [
         (user_nipp, "DIKA ARMANSYAH (Anda)"),
         ("69810", "IWAN SETIAWAN"),
-        ("49857", "YATIYO"),
-        ("45677", "SUTISNA"),
-        ("75276", "RAIHAN HERPIAN"),
-        ("64455", "FURQON SUSILO WARDOYO"),
         ("69699", "JUJUN JUNAEDI"),
+        ("75276", "RAIHAN HERPIAN"),
+        ("45677", "SUTISNA"),
+        ("49957", "YATIYO"),
+        ("64465", "FURQON SUSILO WARDOYO"),
     ]
 
     print(f"\n [3] REKAN PERSONIL TEKNISI (PNC):")

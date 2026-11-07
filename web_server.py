@@ -43,6 +43,14 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 'has_env': getattr(client, 'has_env', False)
             })
 
+        # 1b. API List Personil PNC dari Server KAI (/users)
+        elif path == '/api/pnc-users':
+            try:
+                res = client.get_team_users()
+                self.send_json(res)
+            except Exception as e:
+                self.send_json({'status': 500, 'message': str(e)}, status=500)
+
         # 2. API List WOs
         elif path == '/api/wos':
             page = int(qs.get('page', [1])[0])

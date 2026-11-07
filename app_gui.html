@@ -490,6 +490,7 @@
       await loadUserStatus();
       renderPNCWidget();
       updateWorkTimeSummary();
+      await syncPNCFromAPI();
       await loadWOs();
     }
 
@@ -866,17 +867,28 @@
     const DEFAULT_KNOWN_PNC = [
       { nipp: '72347', name: 'DIKA ARMANSYAH (Anda)', role: 'PNC' },
       { nipp: '69810', name: 'IWAN SETIAWAN', role: 'PNC' },
-      { nipp: '49857', name: 'YATIYO', role: 'PNC' },
-      { nipp: '45677', name: 'SUTISNA', role: 'PNC' },
+      { nipp: '69699', name: 'JUJUN JUNAEDI', role: 'PNC' },
       { nipp: '75276', name: 'RAIHAN HERPIAN', role: 'PNC' },
-      { nipp: '64455', name: 'FURQON SUSILO WARDOYO', role: 'PNC' },
-      { nipp: '69699', name: 'JUJUN JUNAEDI', role: 'PNC' }
+      { nipp: '45677', name: 'SUTISNA', role: 'PNC' },
+      { nipp: '49957', name: 'YATIYO', role: 'PNC' },
+      { nipp: '64465', name: 'FURQON SUSILO WARDOYO', role: 'PNC' }
     ];
 
     function getStoredPNCList() {
       try {
         const s = localStorage.getItem('p3ste_known_pnc');
-        if (s) return JSON.parse(s);
+        if (s) {
+          let list = JSON.parse(s);
+          let changed = false;
+          list.forEach(p => {
+            if (p.nipp === '49857') { p.nipp = '49957'; changed = true; }
+            if (p.nipp === '64455') { p.nipp = '64465'; changed = true; }
+          });
+          if (changed) {
+            localStorage.setItem('p3ste_known_pnc', JSON.stringify(list));
+          }
+          return list;
+        }
       } catch (e) {}
       return DEFAULT_KNOWN_PNC;
     }
@@ -884,7 +896,19 @@
     function getStoredSelectedPNC() {
       try {
         const s = localStorage.getItem('p3ste_selected_pnc');
-        if (s) return JSON.parse(s);
+        if (s) {
+          let sel = JSON.parse(s);
+          let changed = false;
+          sel = sel.map(nipp => {
+            if (nipp === '49857') { changed = true; return '49957'; }
+            if (nipp === '64455') { changed = true; return '64465'; }
+            return nipp;
+          });
+          if (changed) {
+            localStorage.setItem('p3ste_selected_pnc', JSON.stringify(sel));
+          }
+          return sel;
+        }
       } catch (e) {}
       return ['72347'];
     }
@@ -893,6 +917,39 @@
       try {
         localStorage.setItem('p3ste_selected_pnc', JSON.stringify(selectedNipps));
       } catch (e) {}
+    }
+
+    async function syncPNCFromAPI() {
+      try {
+        const res = await fetch('/api/pnc-users');
+        const data = await res.json();
+        const users = data.content?.data || [];
+        if (users.length > 0) {
+          const currentList = getStoredPNCList();
+          const existingMap = new Map();
+          currentList.forEach(p => existingMap.set(p.nipp, p));
+
+          users.forEach(u => {
+            const nipp = String(u.nipp || '').trim();
+            const nama = (u.nama || '').trim();
+            if (nipp && !existingMap.has(nipp)) {
+              existingMap.set(nipp, {
+                nipp: nipp,
+                name: nama,
+                role: u.posisi || 'PNC'
+              });
+            } else if (nipp && existingMap.has(nipp)) {
+              existingMap.get(nipp).name = nama;
+            }
+          });
+
+          const merged = Array.from(existingMap.values());
+          localStorage.setItem('p3ste_known_pnc', JSON.stringify(merged));
+          renderPNCWidget();
+        }
+      } catch (e) {
+        console.warn('Gagal sinkronisasi data personil dari server KAI:', e);
+      }
     }
 
     function renderPNCWidget() {
