@@ -681,16 +681,35 @@
     let accountsState = [];
 
     async function init() {
-      await loadAccountsList();
+      // 1. Tampilkan akun seketika dari cache/default (0ms)
+      restoreCachedAccountUI();
       renderPNCWidget();
       updateWorkTimeSummary();
-      await syncPNCFromAPI();
-      await loadWOs();
+
+      // 2. Muat akun terbaru dan jalankan pemuatan WO & personil secara paralel
+      const accPromise = loadAccountsList();
+      const woPromise = loadWOs();
+      const pncPromise = syncPNCFromAPI();
+      await Promise.allSettled([accPromise, woPromise, pncPromise]);
     }
 
     // ========================================================
     // MULTI-ACCOUNT MANAGEMENT & SWITCHER ENGINE
     // ========================================================
+    function restoreCachedAccountUI() {
+      try {
+        let cached = JSON.parse(localStorage.getItem('p3ste_active_account_cache'));
+        if (!cached || !cached.nipp) {
+          cached = { nipp: '72347', name: 'DIKA ARMANSYAH' };
+        }
+        loggedInUserNipp = String(cached.nipp);
+        const label = document.getElementById('header-account-label');
+        if (label) label.innerText = `${cached.name} (${cached.nipp})`;
+        const badge = document.getElementById('user-badge');
+        if (badge) badge.innerHTML = `Teknisi: <strong class="text-white">${cached.name}</strong> (NIPP: ${cached.nipp})`;
+      } catch (e) {}
+    }
+
     async function loadAccountsList() {
       try {
         const res = await fetch('/api/accounts');
@@ -702,6 +721,12 @@
 
           const activeAcc = accountsState.find(a => a.is_active || a.nipp === activeNipp);
           const activeName = activeAcc ? activeAcc.name : 'DIKA ARMANSYAH';
+
+          // Simpan cache agar render berikutnya langsung instan
+          localStorage.setItem('p3ste_active_account_cache', JSON.stringify({
+            nipp: activeNipp,
+            name: activeName
+          }));
 
           // Update header switcher pill
           const label = document.getElementById('header-account-label');
@@ -2708,7 +2733,11 @@
       }
     }
 
-    window.onload = init;
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
   </script>
 </body>
 </html>
