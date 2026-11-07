@@ -409,7 +409,7 @@ class P3SteClient:
         if latitude is not None:
             payload["latitude"] = str(latitude)
 
-        if image_kegiatan:
+        if image_kegiatan is not None:
             payload["image_kegiatan"] = image_kegiatan
 
         resp = self.request_with_retry("POST", f"{BASE_URL}/checklist/save", json=payload, timeout=45)

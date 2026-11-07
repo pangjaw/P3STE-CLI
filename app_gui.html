@@ -1708,7 +1708,7 @@
           funcloc: sFl,
           progress: sProg,
           source: 'server',
-          url: `/api/proxy-image?url=${encodeURIComponent(s.image)}`,
+          url: `/api/proxy-image?url=${encodeURIComponent(s.image)}&_t=${Date.now()}`,
           filename: `${sFl}-kegiatan-${sProg}.jpg`,
           size: 'Cloud KAI',
           rawUrl: s.image
@@ -1929,24 +1929,62 @@
     }
 
     function processSinglePhotoFile(file, funcloc, progress) {
+      const origKb = (file.size / 1024).toFixed(1);
       const reader = new FileReader();
       reader.onload = function(e) {
-        const dataUrl = e.target.result;
-        const b64 = dataUrl.split(',')[1] || '';
-        const key = `${funcloc}_${progress}`;
+        const img = new Image();
+        img.onload = function() {
+          let w = img.width;
+          let h = img.height;
+          const maxDim = 1280;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          const b64 = compressedDataUrl.split(',')[1] || '';
+          const compKb = (b64.length * 0.75 / 1024).toFixed(1);
+          const key = `${funcloc}_${progress}`;
 
-        assetPhotosState[key] = {
-          funcloc: funcloc,
-          progress: progress,
-          source: 'local',
-          url: dataUrl,
-          b64: b64,
-          filename: file.name,
-          size: `${(file.size / 1024).toFixed(1)} KB`
+          assetPhotosState[key] = {
+            funcloc: funcloc,
+            progress: progress,
+            source: 'local',
+            url: compressedDataUrl,
+            b64: b64,
+            filename: file.name,
+            size: `${compKb} KB (dikompres)`
+          };
+
+          log(`[FOTO] File '${file.name}' dikompresi: ${origKb} KB → ${compKb} KB (${w}x${h}px) untuk [${funcloc}] ${progress}%.`);
+          renderAssetPhotoGrid();
         };
-
-        log(`[FOTO] File '${file.name}' (${(file.size / 1024).toFixed(1)} KB) dimasukkan ke [${funcloc}] ${progress}%.`);
-        renderAssetPhotoGrid();
+        img.onerror = function() {
+          const dataUrl = e.target.result;
+          const b64 = dataUrl.split(',')[1] || '';
+          const key = `${funcloc}_${progress}`;
+          assetPhotosState[key] = {
+            funcloc: funcloc,
+            progress: progress,
+            source: 'local',
+            url: dataUrl,
+            b64: b64,
+            filename: file.name,
+            size: `${origKb} KB`
+          };
+          renderAssetPhotoGrid();
+        };
+        img.src = e.target.result;
       };
       reader.readAsDataURL(file);
     }
@@ -2277,14 +2315,14 @@
       const latSubmit = lat || document.getElementById('gps-latitude')?.value || '-6.597140';
       const lonSubmit = lon || document.getElementById('gps-longitude')?.value || '106.790510';
 
-      const localPhotos = Object.values(assetPhotosState).filter(p => p.source === 'local' && p.b64);
-      const imagesPayload = localPhotos.map(p => ({
+      const allFilledPhotos = Object.values(assetPhotosState);
+      const imagesPayload = allFilledPhotos.map(p => ({
         funcloc: p.funcloc,
         progress: p.progress,
-        image: p.b64
+        image: p.source === 'local' ? p.b64 : (p.rawUrl || p.url)
       }));
 
-      log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI KE KARES' : 'DRAFT'}) : ${itemsPayload.length} butir form, ${imagesPayload.length} foto baru ...`);
+      log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI KE KARES' : 'DRAFT'}) : ${itemsPayload.length} butir form, ${imagesPayload.length} total foto dokumentasi ...`);
       try {
         const res = await fetch('/api/save-checklist', {
           method: 'POST',
@@ -2308,7 +2346,7 @@
         if (d.status === 200) {
           log(`[🏆] SUKSES! Lembar Perawatan WO #${activeHid} tersimpan di server KAI.`);
           if (imagesPayload.length > 0) {
-            localPhotos.forEach(p => {
+            allFilledPhotos.forEach(p => {
               p.source = 'server';
             });
             renderAssetPhotoGrid();

@@ -218,9 +218,20 @@ class P3SteHandler(BaseHTTPRequestHandler):
                     sb = fpath.stat().st_size
                     sz = f"{sb/1024:.1f} KB" if sb < 1024*1024 else f"{sb/(1024*1024):.2f} MB"
                     try:
-                        b64_str = base64.b64encode(fpath.read_bytes()).decode('utf-8')
+                        import io
+                        from PIL import Image
+                        im = Image.open(fpath)
+                        if im.mode in ('RGBA', 'P'):
+                            im = im.convert('RGB')
+                        im.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+                        buf = io.BytesIO()
+                        im.save(buf, format='JPEG', quality=82, optimize=True)
+                        b64_str = base64.b64encode(buf.getvalue()).decode('utf-8')
                     except Exception:
-                        b64_str = ''
+                        try:
+                            b64_str = base64.b64encode(fpath.read_bytes()).decode('utf-8')
+                        except Exception:
+                            b64_str = ''
                     photos.append({
                         'progress': prog,
                         'label': label,
@@ -292,12 +303,14 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             try:
-                res = client.session.get(img_url, timeout=15)
+                res = client.request_with_retry('GET', img_url, timeout=20)
                 if res.status_code == 200:
                     self.send_response(200)
                     self.send_header('Content-Type', res.headers.get('content-type', 'image/jpeg'))
                     self.send_header('Content-Length', str(len(res.content)))
-                    self.send_header('Cache-Control', 'public, max-age=3600')
+                    self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
+                    self.send_header('Pragma', 'no-cache')
+                    self.send_header('Expires', '0')
                     self.end_headers()
                     self.wfile.write(res.content)
                 else:
@@ -435,7 +448,28 @@ class P3SteHandler(BaseHTTPRequestHandler):
             wo_title = data.get('wo_title', f'WO #{hid}')
             latitude = data.get('latitude', '-6.597140')
             longitude = data.get('longitude', '106.790510')
-            images = data.get('images', [])
+            images = data.get('images')
+            formatted_images = None
+            if images is not None and isinstance(images, list):
+                formatted_images = []
+                for img_obj in images:
+                    raw_b64 = img_obj.get('image', '')
+                    if raw_b64.startswith('http://') or raw_b64.startswith('https://'):
+                        try:
+                            f_res = client.request_with_retry('GET', raw_b64, timeout=20)
+                            if f_res.status_code == 200:
+                                raw_b64 = base64.b64encode(f_res.content).decode('utf-8')
+                        except Exception:
+                            continue
+                    elif ',' in raw_b64:
+                        raw_b64 = raw_b64.split(',', 1)[1]
+                    
+                    if raw_b64:
+                        formatted_images.append({
+                            'funcloc': img_obj.get('funcloc'),
+                            'progress': int(img_obj.get('progress', 0)),
+                            'image': raw_b64
+                        })
 
             try:
                 res = client.save_checklist(
@@ -448,7 +482,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
                     submit_date=submit_date,
                     latitude=latitude,
                     longitude=longitude,
-                    image_kegiatan=images if images else None
+                    image_kegiatan=formatted_images
                 )
                 if res.get('status') == 200 and order_conf:
                     save_daily_schedule(base_date, hid, wo_title, order_conf)
