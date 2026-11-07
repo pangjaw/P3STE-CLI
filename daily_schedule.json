@@ -29,41 +29,249 @@
     {
       "wo_id": "930958",
       "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
-      "funcloc": "SIN11700",
-      "start": "2026-11-07 08:04:00",
-      "end": "2026-11-07 08:19:00",
+      "funcloc": "SIN11704",
+      "start": "2026-11-07 07:00:00",
+      "end": "2026-11-07 07:15:00",
       "duration": 15
     },
     {
       "wo_id": "930958",
       "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
       "funcloc": "SIN11698",
-      "start": "2026-11-07 08:20:00",
-      "end": "2026-11-07 08:35:00",
+      "start": "2026-11-07 07:16:00",
+      "end": "2026-11-07 07:31:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930954",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11694",
+      "start": "2026-11-07 07:16:00",
+      "end": "2026-11-07 07:31:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930958",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11700",
+      "start": "2026-11-07 07:32:00",
+      "end": "2026-11-07 07:47:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930954",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11696",
+      "start": "2026-11-07 07:32:00",
+      "end": "2026-11-07 07:47:00",
       "duration": 15
     },
     {
       "wo_id": "930958",
       "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
       "funcloc": "SIN11705",
-      "start": "2026-11-07 08:36:00",
-      "end": "2026-11-07 08:51:00",
+      "start": "2026-11-07 07:48:00",
+      "end": "2026-11-07 08:03:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930954",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11691",
+      "start": "2026-11-07 07:48:00",
+      "end": "2026-11-07 08:03:00",
       "duration": 15
     },
     {
       "wo_id": "930958",
       "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
       "funcloc": "SIN11710",
+      "start": "2026-11-07 08:04:00",
+      "end": "2026-11-07 08:19:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930954",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11692",
+      "start": "2026-11-07 08:04:00",
+      "end": "2026-11-07 08:19:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930954",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11693",
+      "start": "2026-11-07 08:20:00",
+      "end": "2026-11-07 08:35:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930951",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11785",
+      "start": "2026-11-07 08:36:00",
+      "end": "2026-11-07 08:51:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930944",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11499",
       "start": "2026-11-07 08:52:00",
       "end": "2026-11-07 09:07:00",
       "duration": 15
     },
     {
-      "wo_id": "930958",
-      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
-      "funcloc": "SIN11704",
+      "wo_id": "930944",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11500",
       "start": "2026-11-07 09:08:00",
       "end": "2026-11-07 09:23:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930944",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11501",
+      "start": "2026-11-07 09:24:00",
+      "end": "2026-11-07 09:39:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930944",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11502",
+      "start": "2026-11-07 09:40:00",
+      "end": "2026-11-07 09:55:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930944",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11503",
+      "start": "2026-11-07 09:56:00",
+      "end": "2026-11-07 10:11:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930942",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11493",
+      "start": "2026-11-07 10:12:00",
+      "end": "2026-11-07 10:27:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930942",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11494",
+      "start": "2026-11-07 10:28:00",
+      "end": "2026-11-07 10:43:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930942",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11495",
+      "start": "2026-11-07 10:44:00",
+      "end": "2026-11-07 10:59:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930942",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11497",
+      "start": "2026-11-07 11:00:00",
+      "end": "2026-11-07 11:15:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930942",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11496",
+      "start": "2026-11-07 11:16:00",
+      "end": "2026-11-07 11:31:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930938",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11488",
+      "start": "2026-11-07 11:32:00",
+      "end": "2026-11-07 11:47:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930938",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11489",
+      "start": "2026-11-07 11:48:00",
+      "end": "2026-11-07 12:03:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930938",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11490",
+      "start": "2026-11-07 12:04:00",
+      "end": "2026-11-07 12:19:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930938",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11491",
+      "start": "2026-11-07 12:20:00",
+      "end": "2026-11-07 12:35:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930938",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11492",
+      "start": "2026-11-07 12:36:00",
+      "end": "2026-11-07 12:51:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930937",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11473",
+      "start": "2026-11-07 12:52:00",
+      "end": "2026-11-07 13:07:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930937",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11480",
+      "start": "2026-11-07 13:08:00",
+      "end": "2026-11-07 13:23:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930937",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11483",
+      "start": "2026-11-07 13:24:00",
+      "end": "2026-11-07 13:39:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930937",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11486",
+      "start": "2026-11-07 13:40:00",
+      "end": "2026-11-07 13:55:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "930937",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11487",
+      "start": "2026-11-07 13:56:00",
+      "end": "2026-11-07 14:11:00",
       "duration": 15
     }
   ]

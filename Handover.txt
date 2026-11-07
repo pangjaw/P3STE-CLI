@@ -1,0 +1,2 @@
+- semua fitur sudah worked, tinggal opsi ppka masih error dan submit belum dicoba
+- vercel belum di lanjutkan lagi, terhalang koneksi ke server kai
