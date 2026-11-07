@@ -523,6 +523,7 @@
     let activeTitle = null;
     let activeDate = null;
     let currentItems = [];
+    let loggedInUserNipp = '72347';
 
     async function init() {
       await loadUserStatus();
@@ -537,6 +538,9 @@
         const res = await fetch('/api/status');
         const data = await res.json();
         if (data.logged_in) {
+          if (data.user && data.user.nipp) {
+            loggedInUserNipp = String(data.user.nipp).trim();
+          }
           document.getElementById('user-badge').innerHTML = `Teknisi: <strong class="text-white">${data.user.nama || 'DIKA ARMANSYAH'}</strong> (NIPP: ${data.user.nipp || '72347'})`;
         }
       } catch (e) {
@@ -1869,7 +1873,8 @@
       }
 
       const isFinal = type === 'final';
-      const selectedPNC = getStoredSelectedPNC();
+      const storedPNC = getStoredSelectedPNC() || [];
+      const selectedPNC = Array.from(new Set([loggedInUserNipp || '72347', ...storedPNC]));
       const startTimeVal = document.getElementById('work-start-time')?.value || '07:00';
       const durationVal = parseInt(document.getElementById('work-duration-min')?.value) || 15;
       const orderConfPayload = calculateWorkSchedule(activeDate, startTimeVal, durationVal);

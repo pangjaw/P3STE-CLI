@@ -281,7 +281,12 @@ class P3SteHandler(BaseHTTPRequestHandler):
             evaluation = data.get('evaluation')
             order_conf = data.get('order_confirmation')
             ppka = data.get('ppka')
-            pnc = data.get('pnc')
+            pnc = data.get('pnc', [])
+            user_nipp = str(client.user_data.get('nipp') or '72347') if client.user_data else '72347'
+            if not pnc:
+                pnc = [user_nipp]
+            elif user_nipp not in pnc:
+                pnc.insert(0, user_nipp)
             submit_date = data.get('submit_date')
             base_date = data.get('base_date', '2026-10-20')
             wo_title = data.get('wo_title', f'WO #{hid}')
