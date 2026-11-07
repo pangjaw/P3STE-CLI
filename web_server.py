@@ -90,7 +90,9 @@ class P3SteHandler(BaseHTTPRequestHandler):
 
         # 4. API Daily Schedule Tracker
         elif path == '/api/schedule':
-            date_val = qs.get('date', ['2026-10-20'])[0]
+            from datetime import datetime
+            today_str = datetime.now().strftime('%Y-%m-%d')
+            date_val = qs.get('date', [today_str])[0]
             sched = load_daily_schedule()
             next_t, last_t = get_next_available_time(date_val)
             self.send_json({

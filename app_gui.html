@@ -97,7 +97,7 @@
           </h2>
           <span class="text-[10px] text-slate-400">Anti-Bentrok</span>
         </div>
-        <p class="text-xs text-slate-400">Jadwal yang sudah terkonfirmasi di hari ini:</p>
+        <p class="text-xs text-slate-400" id="schedule-subtitle">Pilih lembar perawatan untuk melihat jadwal.</p>
 
         <div id="schedule-slots" class="space-y-1.5 max-h-48 overflow-y-auto custom-scroll text-xs">
           <!-- Injected via JS -->
@@ -107,7 +107,7 @@
           <div class="text-emerald-400 font-semibold flex items-center gap-1">
             <span>💡</span> Rekomendasi Jam Mulai Berikutnya:
           </div>
-          <p class="text-slate-300 text-[11px]" id="suggested-time-text">Pekerjaan berikutnya disarankan mulai pukul: <strong class="text-emerald-300 font-mono text-xs">08:49</strong></p>
+          <p class="text-slate-300 text-[11px]" id="suggested-time-text"><span class="text-slate-400">Pilih lembar perawatan (WO) untuk melihat rekomendasi jam kerja.</span></p>
         </div>
       </div>
 
@@ -371,6 +371,7 @@
   <script>
     let activeHid = null;
     let activeTitle = null;
+    let activeDate = null;
     let currentItems = [];
 
     async function init() {
@@ -525,7 +526,7 @@
               el.className = 'p-2.5 rounded-xl border cursor-pointer transition bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40';
             });
             div.className = 'p-2.5 rounded-xl border cursor-pointer transition bg-orange-950/40 border-orange-500/60 shadow-sm';
-            selectWO(hid, w.title, w.checklist, rawStatus);
+            selectWO(hid, w.title, w.checklist, rawStatus, w.tanggal_program);
           };
           div.innerHTML = `
             <div class="flex items-center justify-between">
@@ -550,9 +551,10 @@
       }
     }
 
-    async function selectWO(hid, title, no, status = 'process') {
+    async function selectWO(hid, title, no, status = 'process', tanggal = null) {
       activeHid = String(hid);
       activeTitle = title;
+      activeDate = tanggal;
 
       // Sembunyikan empty state placeholder, tampilkan form aktif
       const emptyEl = document.getElementById('empty-wo-placeholder');
@@ -571,6 +573,7 @@
         badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
       }
 
+      await loadSchedule(tanggal);
       await loadActiveWODetail(hid);
       // Reset scroll tabel ke posisi teratas
       const scrollContainer = document.querySelector('#tab-1 .overflow-y-auto');
@@ -721,13 +724,34 @@
       reader.readAsDataURL(file);
     }
 
-    async function loadSchedule() {
+    async function loadSchedule(targetDate = null) {
+      const container = document.getElementById('schedule-slots');
+      const subtitle = document.getElementById('schedule-subtitle');
+      const sugText = document.getElementById('suggested-time-text');
+
+      // Jika belum ada WO yang dipilih dan tidak ada tanggal spesifik yang dikirim
+      if (!targetDate && !activeHid) {
+        if (container) container.innerHTML = '<div class="py-4 text-center text-slate-500 text-xs">Pilih salah satu WO pada daftar untuk melihat jadwal kerja anti-bentrok.</div>';
+        if (subtitle) subtitle.innerText = 'Pilih lembar perawatan untuk melihat jadwal.';
+        if (sugText) sugText.innerHTML = '<span class="text-slate-400">Pilih lembar perawatan (WO) untuk melihat rekomendasi jam kerja.</span>';
+        return;
+      }
+
+      const dateVal = targetDate || activeDate;
+      if (subtitle) subtitle.innerText = `Jadwal terkonfirmasi tanggal ${dateVal || '-'}:`;
+
       try {
-        const res = await fetch('/api/schedule?date=2026-10-20');
+        const res = await fetch(`/api/schedule?date=${encodeURIComponent(dateVal || '')}`);
         const data = await res.json();
-        const container = document.getElementById('schedule-slots');
-        container.innerHTML = '';
-        (data.items || []).forEach(s => {
+        const items = data.items || [];
+        if (container) container.innerHTML = '';
+        if (items.length === 0) {
+          if (container) container.innerHTML = '<div class="py-3 text-center text-slate-500 text-xs">Belum ada pekerjaan terkonfirmasi di tanggal ini.</div>';
+          if (sugText) sugText.innerHTML = `Saran jam mulai: <strong class="text-emerald-300 font-mono text-xs">08:00</strong>`;
+          return;
+        }
+
+        items.forEach(s => {
           const div = document.createElement('div');
           div.className = 'p-2 rounded-lg bg-slate-900 border border-slate-700 flex justify-between items-center';
           div.innerHTML = `
@@ -735,13 +759,13 @@
               <span class="font-mono text-blue-400 font-semibold">${s.funcloc}</span>
               <div class="text-[10px] text-slate-400 truncate max-w-[140px]">${s.wo_title}</div>
             </div>
-            <span class="px-2 py-0.5 bg-blue-900/40 text-blue-300 font-mono text-[11px] rounded">${s.start.substring(11, 16)} - ${s.end.substring(11, 16)}</span>
+            <span class="px-2 py-0.5 bg-blue-900/40 text-blue-300 font-mono text-[11px] rounded">${s.start ? s.start.substring(11, 16) : '-'} - ${s.end ? s.end.substring(11, 16) : '-'}</span>
           `;
-          container.appendChild(div);
+          if (container) container.appendChild(div);
         });
 
-        if (data.suggested_start) {
-          document.getElementById('suggested-time-text').innerHTML = `Selesai: <strong>${data.last_occupied}</strong>. Saran jam berikutnya: <strong class="text-emerald-300 font-mono text-xs">${data.suggested_start}</strong>`;
+        if (data.suggested_start && sugText) {
+          sugText.innerHTML = `Selesai: <strong>${data.last_occupied || '-'}</strong>. Saran jam berikutnya: <strong class="text-emerald-300 font-mono text-xs">${data.suggested_start}</strong>`;
         }
       } catch (e) {
         console.error(e);
@@ -1062,15 +1086,15 @@
             evaluation: evaluation,
             ppka: ppka,
             pnc: ['72347'],
-            submit_date: isFinal ? '2026-10-20 08:47:00' : null,
-            base_date: '2026-10-20',
+            submit_date: isFinal ? `${activeDate || '2026-10-20'} 08:47:00` : null,
+            base_date: activeDate || '2026-10-20',
             wo_title: activeTitle
           })
         });
         const d = await res.json();
         if (d.status === 200) {
           log(`[🏆] SUKSES! Lembar Perawatan WO #${activeHid} tersimpan di server KAI.`);
-          await loadSchedule();
+          await loadSchedule(activeDate);
         } else {
           log(`[!] Gagal simpan: ${d.message}`);
         }
