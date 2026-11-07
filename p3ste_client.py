@@ -345,6 +345,36 @@ class P3SteClient:
         resp = self.request_with_retry("GET", url, timeout=15)
         return resp.json()
 
+    def find_employee(self, nipp):
+        """
+        Mencari data pegawai / PPKA KAI berdasarkan NIPP (5 digit) melalui endpoint:
+        1. /pkptb/users/all (1,600+ personil operasional PPKA stasiun)
+        2. /pkptb/users (personil resor setempat)
+        3. /users (pegawai resor setempat)
+        """
+        target_nipp = str(nipp).strip()
+        if not target_nipp:
+            return None
+
+        for ep in ["pkptb/users/all", "pkptb/users", "users"]:
+            try:
+                r = self.request_with_retry("GET", f"{BASE_URL}/{ep}", params={"search": target_nipp}, timeout=15)
+                if r.status_code == 200:
+                    data = r.json().get("content", {}).get("data", [])
+                    match = next((u for u in data if str(u.get("nipp")) == target_nipp), None)
+                    if not match and data:
+                        match = data[0]
+                    if match:
+                        return {
+                            "nipp": str(match.get("nipp")),
+                            "name": match.get("nama") or match.get("name"),
+                            "position": match.get("jabatan") or match.get("posisi") or "PPKA Organik",
+                            "work_location": match.get("work_location") or match.get("area") or ""
+                        }
+            except Exception:
+                pass
+        return None
+
     def save_checklist(self, checklist_header_id, checklist_items, start_time=None, 
                        longitude="106.8", latitude="-6.2", evaluation=None,
                        order_confirmation=None, ppka=None, pnc=None, submit_date=None,
@@ -374,8 +404,23 @@ class P3SteClient:
             header_data["identification_problem"] = str(evaluation.get("identification_problem", "-"))
             header_data["plan_problem"] = str(evaluation.get("plan_problem", "-"))
 
-        if ppka:
-            header_data["ppka"] = ppka
+        officer_payload = None
+        if ppka and isinstance(ppka, dict):
+            p_type = str(ppka.get("type", "organic")).strip().lower()
+            if "non" in p_type:
+                officer_payload = {
+                    "type": "non organic",
+                    "name": str(ppka.get("name") or "PPKA"),
+                    "email": str(ppka.get("email") or "-")
+                }
+            else:
+                officer_payload = {
+                    "type": "organic",
+                    "nipp": str(ppka.get("nipp", "")).strip(),
+                    "name": ppka.get("name"),
+                    "position": ppka.get("position")
+                }
+            header_data["ppka"] = officer_payload
 
         if submit_date:
             header_data["submit_date"] = str(submit_date)
@@ -391,12 +436,19 @@ class P3SteClient:
             payload["change_component"] = header_data.get("change_component")
             payload["identification_problem"] = header_data.get("identification_problem")
             payload["plan_problem"] = header_data.get("plan_problem")
+            payload["kegiatan"] = {
+                "result": header_data.get("result"),
+                "change_component": header_data.get("change_component"),
+                "identification_problem": header_data.get("identification_problem"),
+                "plan_problem": header_data.get("plan_problem")
+            }
 
         if order_confirmation:
             payload["order_confirmation"] = order_confirmation
 
-        if ppka:
-            payload["ppka"] = ppka
+        if officer_payload:
+            payload["ppka"] = officer_payload
+            payload["officer"] = officer_payload
 
         if pnc:
             payload["pnc"] = pnc

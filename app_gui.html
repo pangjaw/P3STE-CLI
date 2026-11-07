@@ -325,32 +325,91 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <!-- Box 1: PPKA -->
             <div class="space-y-3 p-4 bg-slate-900/60 border border-slate-700 rounded-xl">
-              <div class="font-bold text-orange-400 flex items-center gap-1.5">
-                <span>👮</span> Pengesahan PPKA
+              <div class="font-bold text-orange-400 flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                  <span>👮</span> Pengesahan PPKA
+                </div>
               </div>
-              <div>
-                <label class="text-slate-400">NIPP PPKA Organik:</label>
-                <input type="text" id="ppka-nipp" value="" placeholder="Masukkan NIPP PPKA Organik..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-white font-mono mt-1">
-                <span id="ppka-name-display" class="text-xs text-emerald-400 font-semibold block mt-1"></span>
+
+              <!-- Pilihan Tipe PPKA: Organik vs Non-Organik -->
+              <div class="flex items-center gap-4 py-1.5 px-2 bg-slate-950/80 border border-slate-800 rounded-lg text-xs">
+                <label class="flex items-center gap-1.5 cursor-pointer text-slate-200">
+                  <input type="radio" name="ppka-type" value="organic" checked onchange="togglePPKAType('organic')" class="text-orange-500 focus:ring-0">
+                  <span class="font-semibold text-[11px]">PPKA Organik</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-slate-200">
+                  <input type="radio" name="ppka-type" value="non organic" onchange="togglePPKAType('non organic')" class="text-orange-500 focus:ring-0">
+                  <span class="font-semibold text-[11px]">Non-Organik</span>
+                </label>
+              </div>
+
+              <!-- Form PPKA Organik -->
+              <div id="ppka-organic-section" class="space-y-2">
+                <label class="text-slate-400 block text-[11px]">NIPP PPKA Organik (5 Digit):</label>
+                <div class="flex gap-1.5">
+                  <input type="text" id="ppka-nipp" placeholder="Contoh: 64465..." onkeydown="if(event.key==='Enter') confirmPPKAOrganik()" class="flex-1 bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white font-mono text-xs">
+                  <button type="button" id="btn-confirm-ppka" onclick="confirmPPKAOrganik()" class="px-2.5 py-1 bg-orange-600 hover:bg-orange-500 text-white rounded font-bold text-xs flex items-center gap-1 shadow transition">
+                    <span>🔍</span> Konfirmasi
+                  </button>
+                </div>
+                <div id="ppka-name-display" class="min-h-[18px] text-[11px] leading-tight"></div>
+              </div>
+
+              <!-- Form PPKA Non-Organik -->
+              <div id="ppka-nonorg-section" class="space-y-2 hidden">
+                <div>
+                  <label class="text-slate-400 block text-[11px]">Nama Lengkap Petugas:</label>
+                  <input type="text" id="ppka-nonorg-name" placeholder="Nama Petugas PPKA..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                </div>
+                <div>
+                  <label class="text-slate-400 block text-[11px]">Email:</label>
+                  <input type="text" id="ppka-nonorg-email" value="-" placeholder="Email atau - ..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                </div>
+                <div class="text-[10px] text-slate-400 italic">Non Organik langsung disimpan tanpa konfirmasi NIPP.</div>
               </div>
             </div>
 
-            <!-- Box 2: Evaluasi -->
-            <div class="space-y-3 p-4 bg-slate-900/60 border border-slate-700 rounded-xl">
+            <!-- Box 2: Evaluasi / Menu Kegiatan -->
+            <div class="space-y-2.5 p-4 bg-slate-900/60 border border-slate-700 rounded-xl">
               <div class="font-bold text-blue-400 flex items-center gap-1.5">
                 <span>📝</span> Evaluasi / Menu Kegiatan
               </div>
+              
+              <!-- 1. Hasil Penilaian -->
               <div>
-                <label class="text-slate-400">Hasil Penilaian:</label>
-                <select id="kegiatan-res" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white mt-1">
-                  <option value="" disabled selected>-- Pilih Hasil Penilaian --</option>
-                  <option value="baik">Baik</option>
-                  <option value="tidak baik">Tidak Baik</option>
-                </select>
+                <label class="text-slate-400 block text-[11px] mb-1">Hasil Penilaian:</label>
+                <div class="flex items-center gap-3 bg-slate-950/80 p-1.5 rounded-lg border border-slate-800">
+                  <label class="flex items-center gap-1.5 cursor-pointer text-slate-200 text-xs">
+                    <input type="radio" name="kegiatan-res-radio" value="baik" checked class="text-emerald-500 focus:ring-0">
+                    <span class="font-medium text-[11px]">Baik</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer text-slate-200 text-xs">
+                    <input type="radio" name="kegiatan-res-radio" value="tidak baik" class="text-rose-500 focus:ring-0">
+                    <span class="font-medium text-[11px]">Tidak Baik</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer text-slate-200 text-xs">
+                    <input type="radio" name="kegiatan-res-radio" value="-" class="text-slate-400 focus:ring-0">
+                    <span class="font-medium text-[11px]">-</span>
+                  </label>
+                </div>
               </div>
+
+              <!-- 2. Penggantian Komponen -->
               <div>
-                <label class="text-slate-400">Penggantian Komponen:</label>
-                <input type="text" id="kegiatan-comp" value="" placeholder="Penggantian komponen atau - ..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white mt-1">
+                <label class="text-slate-400 block text-[11px]">Penggantian Komponen / Elemen:</label>
+                <input type="text" id="kegiatan-comp" value="-" placeholder="Masukkan keterangan komponen atau - ..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+              </div>
+
+              <!-- 3. Identifikasi Masalah -->
+              <div>
+                <label class="text-slate-400 block text-[11px]">Identifikasi Masalah:</label>
+                <input type="text" id="kegiatan-ident" value="-" placeholder="Masukkan identifikasi masalah..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+              </div>
+
+              <!-- 4. Rencana Tindak Lanjut -->
+              <div>
+                <label class="text-slate-400 block text-[11px]">Rencana tidak lanjut masalah pada butir 3:</label>
+                <input type="text" id="kegiatan-plan" value="-" placeholder="Masukkan rencana tindak lanjut..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
               </div>
             </div>
 
@@ -1089,34 +1148,78 @@
         activeDetail = data.detail || {};
         renderTable();
 
-        // 1. Sinkronisasi Data PPKA & Evaluasi dari Server KAI
-        const ppkaInput = document.getElementById('ppka-nipp');
-        const ppkaNameDisplay = document.getElementById('ppka-name-display');
-        const kegiatanRes = document.getElementById('kegiatan-res');
-        const kegiatanComp = document.getElementById('kegiatan-comp');
+        // 1. Sinkronisasi Data PPKA dari Server KAI atau LocalStorage
+        let ppkaData = activeDetail.ppka;
+        if (!ppkaData) {
+          try {
+            ppkaData = JSON.parse(localStorage.getItem('p3ste_ppka_' + hid));
+          } catch(e) {}
+        }
 
-        if (activeDetail.ppka && activeDetail.ppka.nipp) {
-          if (ppkaInput) ppkaInput.value = activeDetail.ppka.nipp;
-          if (ppkaNameDisplay) {
-            const role = activeDetail.ppka.position || 'PPKA Organik';
-            const name = activeDetail.ppka.name || '';
-            ppkaNameDisplay.innerText = name ? `✓ ${name} (${role})` : `✓ PPKA NIPP: ${activeDetail.ppka.nipp}`;
+        if (ppkaData) {
+          const isNonOrg = (ppkaData.type === 'non organic' || ppkaData.type === 'non_organic');
+          const typeRadio = document.querySelector(`input[name="ppka-type"][value="${isNonOrg ? 'non organic' : 'organic'}"]`);
+          if (typeRadio) typeRadio.checked = true;
+          togglePPKAType(isNonOrg ? 'non organic' : 'organic');
+
+          if (isNonOrg) {
+            if (document.getElementById('ppka-nonorg-name')) document.getElementById('ppka-nonorg-name').value = ppkaData.name || '';
+            if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = ppkaData.email || '-';
+          } else {
+            const nippVal = ppkaData.nipp || '';
+            if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = nippVal;
+            const nameEl = document.getElementById('ppka-name-display');
+            if (nameEl) {
+              const name = ppkaData.name || '';
+              const role = ppkaData.position || 'PPKA Organik';
+              if (name) {
+                nameEl.innerHTML = `<span class="text-emerald-400 font-bold">✓ ${name}</span> <span class="text-slate-400 text-[10px] block">${role}</span>`;
+                confirmedPPKAData = { nipp: nippVal, name: name, position: role };
+              } else if (nippVal) {
+                nameEl.innerHTML = `<span class="text-emerald-400 font-semibold">✓ PPKA NIPP: ${nippVal}</span>`;
+              } else {
+                nameEl.innerHTML = '';
+              }
+            }
           }
         } else {
-          if (ppkaInput) ppkaInput.value = '';
-          if (ppkaNameDisplay) ppkaNameDisplay.innerText = '';
+          const defaultRadio = document.querySelector('input[name="ppka-type"][value="organic"]');
+          if (defaultRadio) defaultRadio.checked = true;
+          togglePPKAType('organic');
+          if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = '';
+          if (document.getElementById('ppka-name-display')) document.getElementById('ppka-name-display').innerHTML = '';
+          if (document.getElementById('ppka-nonorg-name')) document.getElementById('ppka-nonorg-name').value = '';
+          if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = '-';
         }
 
-        if (activeDetail.result) {
-          if (kegiatanRes) kegiatanRes.value = String(activeDetail.result).toLowerCase();
+        // 2. Sinkronisasi Data Evaluasi / Kegiatan (Hasil, Komponen, Masalah, Rencana)
+        let kegData = null;
+        if (activeDetail.result || activeDetail.change_component) {
+          kegData = {
+            result: activeDetail.result,
+            change_component: activeDetail.change_component,
+            identification_problem: activeDetail.identification_problem,
+            plan_problem: activeDetail.plan_problem
+          };
         } else {
-          if (kegiatanRes) kegiatanRes.value = '';
+          try {
+            kegData = JSON.parse(localStorage.getItem('p3ste_kegiatan_' + hid));
+          } catch(e) {}
         }
 
-        if (activeDetail.change_component !== null && activeDetail.change_component !== undefined) {
-          if (kegiatanComp) kegiatanComp.value = activeDetail.change_component;
+        if (kegData) {
+          const resVal = String(kegData.result || 'baik').toLowerCase();
+          const radioRes = document.querySelector(`input[name="kegiatan-res-radio"][value="${resVal}"]`) || document.querySelector('input[name="kegiatan-res-radio"][value="baik"]');
+          if (radioRes) radioRes.checked = true;
+          if (document.getElementById('kegiatan-comp')) document.getElementById('kegiatan-comp').value = kegData.change_component || '-';
+          if (document.getElementById('kegiatan-ident')) document.getElementById('kegiatan-ident').value = kegData.identification_problem || '-';
+          if (document.getElementById('kegiatan-plan')) document.getElementById('kegiatan-plan').value = kegData.plan_problem || '-';
         } else {
-          if (kegiatanComp) kegiatanComp.value = '';
+          const radioBaik = document.querySelector('input[name="kegiatan-res-radio"][value="baik"]');
+          if (radioBaik) radioBaik.checked = true;
+          if (document.getElementById('kegiatan-comp')) document.getElementById('kegiatan-comp').value = '-';
+          if (document.getElementById('kegiatan-ident')) document.getElementById('kegiatan-ident').value = '-';
+          if (document.getElementById('kegiatan-plan')) document.getElementById('kegiatan-plan').value = '-';
         }
 
         // 2. Sinkronisasi Personil PNC dari Server (Jika WO sudah ada riwayat pengerjaan)
@@ -1230,10 +1333,14 @@
           it.current_result = it.reference;
         }
       });
-      const kegRes = document.getElementById('kegiatan-res');
-      if (kegRes && !kegRes.value) kegRes.value = 'baik';
+      const radBaik = document.querySelector('input[name="kegiatan-res-radio"][value="baik"]');
+      if (radBaik) radBaik.checked = true;
       const kegComp = document.getElementById('kegiatan-comp');
-      if (kegComp && !kegComp.value) kegComp.value = '-';
+      if (kegComp && (!kegComp.value || kegComp.value === '')) kegComp.value = '-';
+      const kegIdent = document.getElementById('kegiatan-ident');
+      if (kegIdent && (!kegIdent.value || kegIdent.value === '')) kegIdent.value = '-';
+      const kegPlan = document.getElementById('kegiatan-plan');
+      if (kegPlan && (!kegPlan.value || kegPlan.value === '')) kegPlan.value = '-';
 
       renderTable();
       log('[AUTO-FILL] Seluruh butir checklist dan evaluasi diset normal.');
@@ -1306,8 +1413,19 @@
 
             // Update evaluasi kegiatan jika ada
             if (d.kegiatan) {
-              if (d.kegiatan.result) document.getElementById('kegiatan-res').value = d.kegiatan.result;
-              if (d.kegiatan.change_component) document.getElementById('kegiatan-comp').value = d.kegiatan.change_component;
+              if (d.kegiatan.result) {
+                const rad = document.querySelector(`input[name="kegiatan-res-radio"][value="${d.kegiatan.result.toLowerCase()}"]`);
+                if (rad) rad.checked = true;
+              }
+              if (d.kegiatan.change_component && document.getElementById('kegiatan-comp')) {
+                document.getElementById('kegiatan-comp').value = d.kegiatan.change_component;
+              }
+              if (d.kegiatan.identification_problem && document.getElementById('kegiatan-ident')) {
+                document.getElementById('kegiatan-ident').value = d.kegiatan.identification_problem;
+              }
+              if (d.kegiatan.plan_problem && document.getElementById('kegiatan-plan')) {
+                document.getElementById('kegiatan-plan').value = d.kegiatan.plan_problem;
+              }
             }
 
             renderTable();
@@ -2251,6 +2369,64 @@
 
 
 
+    let confirmedPPKAData = null;
+
+    function togglePPKAType(type) {
+      const orgSec = document.getElementById('ppka-organic-section');
+      const nonSec = document.getElementById('ppka-nonorg-section');
+      if (type === 'non organic') {
+        if (orgSec) orgSec.classList.add('hidden');
+        if (nonSec) nonSec.classList.remove('hidden');
+      } else {
+        if (orgSec) orgSec.classList.remove('hidden');
+        if (nonSec) nonSec.classList.add('hidden');
+      }
+    }
+
+    async function confirmPPKAOrganik() {
+      const nippInput = document.getElementById('ppka-nipp');
+      const nipp = (nippInput ? nippInput.value : '').trim();
+      const displayEl = document.getElementById('ppka-name-display');
+      const btn = document.getElementById('btn-confirm-ppka');
+
+      if (!nipp) {
+        alert('Masukkan NIPP PPKA Organik (5 digit) terlebih dahulu.');
+        return;
+      }
+
+      if (displayEl) {
+        displayEl.innerHTML = '<span class="text-amber-400 font-semibold animate-pulse">⏳ Memverifikasi ke database KAI...</span>';
+      }
+      if (btn) btn.disabled = true;
+
+      try {
+        const res = await fetch(`/api/ppka/confirm?nipp=${encodeURIComponent(nipp)}`);
+        const data = await res.json();
+        if (res.ok && data.found && data.data) {
+          confirmedPPKAData = data.data;
+          if (displayEl) {
+            displayEl.innerHTML = `
+              <span class="text-emerald-400 font-bold">✓ ${data.data.name}</span>
+              <span class="text-slate-400 text-[10px] block">${data.data.position || 'PPKA Organik'}</span>
+            `;
+          }
+          log(`[PPKA] Terkonfirmasi: ${data.data.name} (${data.data.position})`);
+        } else {
+          confirmedPPKAData = null;
+          if (displayEl) {
+            displayEl.innerHTML = `<span class="text-rose-400 font-semibold">❌ ${data.message || 'NIPP tidak ditemukan di database KAI'}</span>`;
+          }
+          log(`[!] Konfirmasi PPKA gagal: NIPP ${nipp} tidak ditemukan.`);
+        }
+      } catch (err) {
+        if (displayEl) {
+          displayEl.innerHTML = `<span class="text-rose-400 font-semibold">❌ Gagal koneksi: ${err.message}</span>`;
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
     async function saveChecklist(type) {
       if (!activeHid) {
         alert('Pilih Work Order terlebih dahulu.');
@@ -2263,7 +2439,12 @@
       const startTimeVal = document.getElementById('work-start-time')?.value || '07:00';
       const durationVal = parseInt(document.getElementById('work-duration-min')?.value) || 15;
       const orderConfPayload = calculateWorkSchedule(activeDate, startTimeVal, durationVal);
-      const ppkaNipp = document.getElementById('ppka-nipp')?.value || '';
+
+      const ppkaType = document.querySelector('input[name="ppka-type"]:checked')?.value || 'organic';
+      const ppkaDisplay = ppkaType === 'non organic'
+        ? (document.getElementById('ppka-nonorg-name')?.value || 'PPKA Non-Organik')
+        : (document.getElementById('ppka-nipp')?.value || '');
+
       const activeNo = document.getElementById('active-wo-title')?.innerText || `WO #${activeHid}`;
       const latVal = document.getElementById('gps-latitude')?.value || '-6.597140';
       const lonVal = document.getElementById('gps-longitude')?.value || '106.790510';
@@ -2274,7 +2455,7 @@
           woNo: activeNo,
           woTitle: activeTitle,
           pnc: selectedPNC,
-          ppka: ppkaNipp,
+          ppka: ppkaDisplay,
           startTime: startTimeVal,
           duration: durationVal,
           orderConf: orderConfPayload,
@@ -2304,13 +2485,45 @@
             : (it.result_type === 'ryt' ? 'Ya' : (it.result_type === 'rbt' ? 'Baik' : (it.reference && it.reference !== '-' ? it.reference : '-')))
         }));
 
+      // Ambil Evaluasi / Kegiatan (Hasil, Komponen, Masalah, Rencana)
+      const kegRes = document.querySelector('input[name="kegiatan-res-radio"]:checked')?.value || 'baik';
+      const kegComp = (document.getElementById('kegiatan-comp')?.value || '').trim() || '-';
+      const kegIdent = (document.getElementById('kegiatan-ident')?.value || '').trim() || '-';
+      const kegPlan = (document.getElementById('kegiatan-plan')?.value || '').trim() || '-';
       const evaluation = {
-        result: document.getElementById('kegiatan-res')?.value || 'baik',
-        change_component: document.getElementById('kegiatan-comp')?.value || '-',
-        identification_problem: '-',
-        plan_problem: '-'
+        result: kegRes,
+        change_component: kegComp,
+        identification_problem: kegIdent,
+        plan_problem: kegPlan
       };
-      const ppka = { type: 'organic', nipp: document.getElementById('ppka-nipp')?.value || '' };
+      if (activeHid) {
+        localStorage.setItem('p3ste_kegiatan_' + activeHid, JSON.stringify(evaluation));
+      }
+
+      // Ambil PPKA (Organik vs Non-Organik)
+      const ppkaType = document.querySelector('input[name="ppka-type"]:checked')?.value || 'organic';
+      let ppkaPayload = null;
+      if (ppkaType === 'non organic') {
+        const nameVal = (document.getElementById('ppka-nonorg-name')?.value || '').trim() || 'PPKA STASIUN';
+        const emailVal = (document.getElementById('ppka-nonorg-email')?.value || '').trim() || '-';
+        ppkaPayload = {
+          type: 'non organic',
+          name: nameVal,
+          email: emailVal
+        };
+      } else {
+        const nippVal = (document.getElementById('ppka-nipp')?.value || '').trim();
+        ppkaPayload = {
+          type: 'organic',
+          nipp: nippVal,
+          name: confirmedPPKAData?.name || (nippVal ? `PPKA ${nippVal}` : ''),
+          position: confirmedPPKAData?.position || 'PPKA Organik'
+        };
+      }
+      if (activeHid) {
+        localStorage.setItem('p3ste_ppka_' + activeHid, JSON.stringify(ppkaPayload));
+      }
+
       const lastEndTime = orderConf && orderConf.length > 0 ? orderConf[orderConf.length - 1].actual_end_date : null;
       const latSubmit = lat || document.getElementById('gps-latitude')?.value || '-6.597140';
       const lonSubmit = lon || document.getElementById('gps-longitude')?.value || '106.790510';
@@ -2325,6 +2538,23 @@
       log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI KE KARES' : 'DRAFT'}) : ${itemsPayload.length} butir form, ${imagesPayload.length} total foto dokumentasi ...`);
       try {
         const res = await fetch('/api/save-checklist', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            hid: activeHid,
+            items: itemsPayload,
+            evaluation: evaluation,
+            ppka: ppkaPayload,
+            pnc: selectedPNC,
+            order_confirmation: orderConf,
+            submit_date: isFinal ? (lastEndTime || `${activeDate || '2026-11-07'} 07:15:00`) : null,
+            base_date: activeDate || new Date().toISOString().split('T')[0],
+            wo_title: activeTitle,
+            latitude: latSubmit,
+            longitude: lonSubmit,
+            images: imagesPayload
+          })
+        });
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({

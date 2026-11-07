@@ -320,6 +320,29 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 self.send_response(502)
                 self.end_headers()
 
+        # 8b. API Confirm PPKA NIPP
+        elif path == '/api/ppka/confirm':
+            nipp = qs.get('nipp', [''])[0].strip()
+            if not nipp:
+                self.send_json({'status': 400, 'message': 'NIPP wajib diisi'}, status=400)
+                return
+            try:
+                emp = client.find_employee(nipp)
+                if emp:
+                    self.send_json({
+                        'status': 200,
+                        'found': True,
+                        'data': emp
+                    })
+                else:
+                    self.send_json({
+                        'status': 404,
+                        'found': False,
+                        'message': f'Pegawai/PPKA dengan NIPP {nipp} tidak ditemukan di database KAI.'
+                    }, status=404)
+            except Exception as e:
+                self.send_json({'status': 500, 'message': str(e)}, status=500)
+
         # 9. Serve HTML App
         elif path == '/' or path == '/index.html':
             html_file = Path("app_gui.html")
