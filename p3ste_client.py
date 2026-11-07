@@ -101,9 +101,11 @@ class P3SteClient:
         return resp
 
     def load_session(self):
-        if SESSION_FILE.exists():
+        tmp = Path("/tmp/session.json")
+        target = tmp if tmp.exists() else SESSION_FILE
+        if target.exists():
             try:
-                with open(SESSION_FILE, "r", encoding="utf-8") as f:
+                with open(target, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     self.token = data.get("token")
                     self.user_data = data.get("user")
@@ -124,17 +126,29 @@ class P3SteClient:
             "Accept": "application/json",
             "User-Agent": "P3STE-PC/1.0.0 (Windows NT)"
         })
-        with open(SESSION_FILE, "w", encoding="utf-8") as f:
-            json.dump({
-                "token": token,
-                "user": user_data
-            }, f, indent=2)
+        payload = json.dumps({
+            "token": token,
+            "user": user_data
+        }, indent=2)
+        try:
+            with open(SESSION_FILE, "w", encoding="utf-8") as f:
+                f.write(payload)
+        except OSError:
+            try:
+                with open("/tmp/session.json", "w", encoding="utf-8") as f:
+                    f.write(payload)
+            except Exception:
+                pass
 
     def logout(self):
         self.token = None
         self.user_data = None
-        if SESSION_FILE.exists():
-            SESSION_FILE.unlink()
+        for p in [SESSION_FILE, Path("/tmp/session.json")]:
+            try:
+                if p.exists():
+                    p.unlink()
+            except Exception:
+                pass
         self.session.headers.pop("Authorization", None)
 
     def login(self, nipp, password):
@@ -524,13 +538,21 @@ def generate_order_confirmation(funcloc_list, base_date_str="2026-10-20", start_
         
     return order_conf
 
+def _get_daily_schedule_file():
+    tmp = Path("/tmp/daily_schedule.json")
+    if tmp.exists():
+        return tmp
+    local = Path(__file__).resolve().parent / "daily_schedule.json"
+    if local.exists():
+        return local
+    return local
+
 def load_daily_schedule():
     """
     Memuat tracker riwayat jam yang sudah terisi per tanggal (daily_schedule.json)
     """
     import json
-    from pathlib import Path
-    sched_file = Path("daily_schedule.json")
+    sched_file = _get_daily_schedule_file()
     if sched_file.exists():
         try:
             with open(sched_file, "r", encoding="utf-8") as f:
@@ -544,7 +566,6 @@ def save_daily_schedule(date_str, wo_id, wo_title, order_conf_items):
     Menyimpan atau memperbarui riwayat jam kerja yang terisi pada tanggal tertentu
     """
     import json
-    from pathlib import Path
     sched = load_daily_schedule()
     d_key = str(date_str)[:10]
     if d_key not in sched:
@@ -566,8 +587,17 @@ def save_daily_schedule(date_str, wo_id, wo_title, order_conf_items):
     # Urutkan berdasarkan waktu mulai
     sched[d_key].sort(key=lambda x: str(x.get("start", "")))
     
-    with open("daily_schedule.json", "w", encoding="utf-8") as f:
-        json.dump(sched, f, indent=2)
+    payload = json.dumps(sched, indent=2)
+    local = Path(__file__).resolve().parent / "daily_schedule.json"
+    try:
+        with open(local, "w", encoding="utf-8") as f:
+            f.write(payload)
+    except OSError:
+        try:
+            with open("/tmp/daily_schedule.json", "w", encoding="utf-8") as f:
+                f.write(payload)
+        except Exception:
+            pass
 
 def get_next_available_time(date_str):
     """

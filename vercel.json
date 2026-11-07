@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.py" },
+    { "source": "/", "destination": "/app_gui.html" },
+    { "source": "/(.*)", "destination": "/app_gui.html" }
+  ]
+}

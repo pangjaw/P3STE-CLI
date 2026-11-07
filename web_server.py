@@ -10,12 +10,21 @@ import checklist_form
 
 PORT = 8765
 client = P3SteClient()
-ACCOUNTS_FILE = Path("accounts.json")
+
+def _get_accounts_file():
+    tmp = Path("/tmp/accounts.json")
+    if tmp.exists():
+        return tmp
+    local = Path(__file__).resolve().parent / "accounts.json"
+    if local.exists():
+        return local
+    return local
 
 def load_accounts():
-    if ACCOUNTS_FILE.exists():
+    f = _get_accounts_file()
+    if f.exists():
         try:
-            return json.loads(ACCOUNTS_FILE.read_text(encoding="utf-8"))
+            return json.loads(f.read_text(encoding="utf-8"))
         except Exception:
             pass
     return {
@@ -27,7 +36,15 @@ def load_accounts():
     }
 
 def save_accounts(data):
-    ACCOUNTS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    content = json.dumps(data, indent=2)
+    local = Path(__file__).resolve().parent / "accounts.json"
+    try:
+        local.write_text(content, encoding="utf-8")
+    except OSError:
+        try:
+            Path("/tmp/accounts.json").write_text(content, encoding="utf-8")
+        except Exception:
+            pass
 
 def ensure_active_account_login():
     accs = load_accounts()
@@ -73,9 +90,14 @@ class P3SteHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        parsed = urllib.parse.urlparse(self.path)
+        # Path resolution: mendukung localhost dan reverse-proxy / serverless rewrite (Vercel)
+        raw_path = self.headers.get('x-forwarded-uri') or self.headers.get('x-matched-path') or self.path
+        parsed = urllib.parse.urlparse(raw_path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
+        if (path == '/api/index.py' or path == '/api' or path == '/api/') and 'path' in qs:
+            sub = qs['path'][0]
+            path = sub if sub.startswith('/') else f"/{sub}"
 
         # 1. API Status / Auth
         if path == '/api/status':
@@ -344,8 +366,8 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 self.send_json({'status': 500, 'message': str(e)}, status=500)
 
         # 9. Serve HTML App
-        elif path == '/' or path == '/index.html':
-            html_file = Path("app_gui.html")
+        elif path == '/' or path == '/index.html' or path == '/app_gui.html':
+            html_file = Path(__file__).resolve().parent / "app_gui.html"
             if html_file.exists():
                 self.send_response(200)
                 self.send_header('Content-Type', 'text/html; charset=utf-8')
@@ -362,8 +384,13 @@ class P3SteHandler(BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_POST(self):
-        parsed = urllib.parse.urlparse(self.path)
+        raw_path = self.headers.get('x-forwarded-uri') or self.headers.get('x-matched-path') or self.path
+        parsed = urllib.parse.urlparse(raw_path)
         path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+        if (path == '/api/index.py' or path == '/api' or path == '/api/') and 'path' in qs:
+            sub = qs['path'][0]
+            path = sub if sub.startswith('/') else f"/{sub}"
         length = int(self.headers.get('Content-Length', 0))
         body = self.rfile.read(length)
         data = json.loads(body.decode('utf-8')) if body else {}
