@@ -42,5 +42,9 @@ Desktop.ini
 .DS_Store
 ~$*.xlsx
 
-# Cache
+# Cache & Temporary Dumps
 wo_cache.json
+content_*_raw.json
+WO_*.xlsx
+WO_*.csv
+_temp_*

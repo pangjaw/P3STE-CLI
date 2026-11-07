@@ -334,11 +334,11 @@
               <!-- Pilihan Tipe PPKA: Organik vs Non-Organik -->
               <div class="flex items-center gap-4 py-1.5 px-2 bg-slate-950/80 border border-slate-800 rounded-lg text-xs">
                 <label class="flex items-center gap-1.5 cursor-pointer text-slate-200">
-                  <input type="radio" name="ppka-type" value="organic" checked onchange="togglePPKAType('organic')" class="text-orange-500 focus:ring-0">
+                  <input type="radio" name="ppka-type" value="organic" checked onchange="togglePPKAType('organic'); persistCurrentKegiatanAndPPKA();" class="text-orange-500 focus:ring-0">
                   <span class="font-semibold text-[11px]">PPKA Organik</span>
                 </label>
                 <label class="flex items-center gap-1.5 cursor-pointer text-slate-200">
-                  <input type="radio" name="ppka-type" value="non organic" onchange="togglePPKAType('non organic')" class="text-orange-500 focus:ring-0">
+                  <input type="radio" name="ppka-type" value="non organic" onchange="togglePPKAType('non organic'); persistCurrentKegiatanAndPPKA();" class="text-orange-500 focus:ring-0">
                   <span class="font-semibold text-[11px]">Non-Organik</span>
                 </label>
               </div>
@@ -347,7 +347,7 @@
               <div id="ppka-organic-section" class="space-y-2">
                 <label class="text-slate-400 block text-[11px]">NIPP PPKA Organik (5 Digit):</label>
                 <div class="flex gap-1.5">
-                  <input type="text" id="ppka-nipp" placeholder="Contoh: 64465..." onkeydown="if(event.key==='Enter') confirmPPKAOrganik()" class="flex-1 bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white font-mono text-xs">
+                  <input type="text" id="ppka-nipp" placeholder="Contoh: 64465..." oninput="persistCurrentKegiatanAndPPKA()" onkeydown="if(event.key==='Enter') confirmPPKAOrganik()" class="flex-1 bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white font-mono text-xs">
                   <button type="button" id="btn-confirm-ppka" onclick="confirmPPKAOrganik()" class="px-2.5 py-1 bg-orange-600 hover:bg-orange-500 text-white rounded font-bold text-xs flex items-center gap-1 shadow transition">
                     <span>🔍</span> Konfirmasi
                   </button>
@@ -359,11 +359,11 @@
               <div id="ppka-nonorg-section" class="space-y-2 hidden">
                 <div>
                   <label class="text-slate-400 block text-[11px]">Nama Lengkap Petugas:</label>
-                  <input type="text" id="ppka-nonorg-name" placeholder="Nama Petugas PPKA..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                  <input type="text" id="ppka-nonorg-name" placeholder="Nama Petugas PPKA..." oninput="persistCurrentKegiatanAndPPKA()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
                 </div>
                 <div>
                   <label class="text-slate-400 block text-[11px]">Email:</label>
-                  <input type="text" id="ppka-nonorg-email" value="-" placeholder="Email atau - ..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                  <input type="text" id="ppka-nonorg-email" value="-" placeholder="Email atau - ..." oninput="persistCurrentKegiatanAndPPKA()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
                 </div>
                 <div class="text-[10px] text-slate-400 italic">Non Organik langsung disimpan tanpa konfirmasi NIPP.</div>
               </div>
@@ -380,15 +380,15 @@
                 <label class="text-slate-400 block text-[11px] mb-1">Hasil Penilaian:</label>
                 <div class="flex items-center gap-3 bg-slate-950/80 p-1.5 rounded-lg border border-slate-800">
                   <label class="flex items-center gap-1.5 cursor-pointer text-slate-200 text-xs">
-                    <input type="radio" name="kegiatan-res-radio" value="baik" checked class="text-emerald-500 focus:ring-0">
+                    <input type="radio" name="kegiatan-res-radio" value="baik" checked onchange="persistCurrentKegiatanAndPPKA()" class="text-emerald-500 focus:ring-0">
                     <span class="font-medium text-[11px]">Baik</span>
                   </label>
                   <label class="flex items-center gap-1.5 cursor-pointer text-slate-200 text-xs">
-                    <input type="radio" name="kegiatan-res-radio" value="tidak baik" class="text-rose-500 focus:ring-0">
+                    <input type="radio" name="kegiatan-res-radio" value="tidak baik" onchange="persistCurrentKegiatanAndPPKA()" class="text-rose-500 focus:ring-0">
                     <span class="font-medium text-[11px]">Tidak Baik</span>
                   </label>
                   <label class="flex items-center gap-1.5 cursor-pointer text-slate-200 text-xs">
-                    <input type="radio" name="kegiatan-res-radio" value="-" class="text-slate-400 focus:ring-0">
+                    <input type="radio" name="kegiatan-res-radio" value="-" onchange="persistCurrentKegiatanAndPPKA()" class="text-slate-400 focus:ring-0">
                     <span class="font-medium text-[11px]">-</span>
                   </label>
                 </div>
@@ -397,19 +397,19 @@
               <!-- 2. Penggantian Komponen -->
               <div>
                 <label class="text-slate-400 block text-[11px]">Penggantian Komponen / Elemen:</label>
-                <input type="text" id="kegiatan-comp" value="-" placeholder="Masukkan keterangan komponen atau - ..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                <input type="text" id="kegiatan-comp" value="-" placeholder="Masukkan keterangan komponen atau - ..." oninput="persistCurrentKegiatanAndPPKA()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
               </div>
 
               <!-- 3. Identifikasi Masalah -->
               <div>
                 <label class="text-slate-400 block text-[11px]">Identifikasi Masalah:</label>
-                <input type="text" id="kegiatan-ident" value="-" placeholder="Masukkan identifikasi masalah..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                <input type="text" id="kegiatan-ident" value="-" placeholder="Masukkan identifikasi masalah..." oninput="persistCurrentKegiatanAndPPKA()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
               </div>
 
               <!-- 4. Rencana Tindak Lanjut -->
               <div>
                 <label class="text-slate-400 block text-[11px]">Rencana tidak lanjut masalah pada butir 3:</label>
-                <input type="text" id="kegiatan-plan" value="-" placeholder="Masukkan rencana tindak lanjut..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                <input type="text" id="kegiatan-plan" value="-" placeholder="Masukkan rencana tindak lanjut..." oninput="persistCurrentKegiatanAndPPKA()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
               </div>
             </div>
 
@@ -2383,6 +2383,41 @@
       }
     }
 
+    function persistCurrentKegiatanAndPPKA() {
+      if (!activeHid) return;
+      try {
+        const kegRes = document.querySelector('input[name="kegiatan-res-radio"]:checked')?.value || 'baik';
+        const kegComp = document.getElementById('kegiatan-comp')?.value || '-';
+        const kegIdent = document.getElementById('kegiatan-ident')?.value || '-';
+        const kegPlan = document.getElementById('kegiatan-plan')?.value || '-';
+        localStorage.setItem('p3ste_kegiatan_' + activeHid, JSON.stringify({
+          result: kegRes,
+          change_component: kegComp,
+          identification_problem: kegIdent,
+          plan_problem: kegPlan
+        }));
+
+        const ppkaType = document.querySelector('input[name="ppka-type"]:checked')?.value || 'organic';
+        let ppkaPayload = null;
+        if (ppkaType === 'non organic') {
+          ppkaPayload = {
+            type: 'non organic',
+            name: document.getElementById('ppka-nonorg-name')?.value || '',
+            email: document.getElementById('ppka-nonorg-email')?.value || '-'
+          };
+        } else {
+          const nippVal = (document.getElementById('ppka-nipp')?.value || '').trim();
+          ppkaPayload = {
+            type: 'organic',
+            nipp: nippVal,
+            name: confirmedPPKAData?.name || (nippVal ? `PPKA ${nippVal}` : ''),
+            position: confirmedPPKAData?.position || 'PPKA Organik'
+          };
+        }
+        localStorage.setItem('p3ste_ppka_' + activeHid, JSON.stringify(ppkaPayload));
+      } catch (err) {}
+    }
+
     async function confirmPPKAOrganik() {
       const nippInput = document.getElementById('ppka-nipp');
       const nipp = (nippInput ? nippInput.value : '').trim();
@@ -2545,23 +2580,6 @@
             items: itemsPayload,
             evaluation: evaluation,
             ppka: ppkaPayload,
-            pnc: selectedPNC,
-            order_confirmation: orderConf,
-            submit_date: isFinal ? (lastEndTime || `${activeDate || '2026-11-07'} 07:15:00`) : null,
-            base_date: activeDate || new Date().toISOString().split('T')[0],
-            wo_title: activeTitle,
-            latitude: latSubmit,
-            longitude: lonSubmit,
-            images: imagesPayload
-          })
-        });
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            hid: activeHid,
-            items: itemsPayload,
-            evaluation: evaluation,
-            ppka: ppka,
             pnc: selectedPNC,
             order_confirmation: orderConf,
             submit_date: isFinal ? (lastEndTime || `${activeDate || '2026-11-07'} 07:15:00`) : null,
