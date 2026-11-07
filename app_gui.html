@@ -160,7 +160,19 @@
           </h2>
           <span id="wo-asset-count-badge" class="text-[10px] bg-blue-950/80 text-blue-300 border border-blue-500/40 px-2 py-0.5 rounded font-mono font-bold">0 Aset</span>
         </div>
-        <p class="text-[11px] text-slate-400">Atur jam mulai dan durasi pengerjaan per aset:</p>
+        <p class="text-[11px] text-slate-400">Atur tanggal, jam mulai, dan durasi pengerjaan:</p>
+
+        <!-- Input Tanggal Pekerjaan (Fleksibel: Bebas Backdate) -->
+        <div class="bg-slate-900 border border-slate-700 rounded-xl p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="text-[10px] text-slate-400 font-medium block">Tanggal Pekerjaan</label>
+            <div class="flex items-center gap-1 text-[10px]">
+              <button type="button" onclick="setWorkDateToday()" class="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-blue-400 rounded transition font-medium">Hari Ini</button>
+              <button type="button" onclick="setWorkDateWO()" class="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded transition font-medium">Sesuai WO</button>
+            </div>
+          </div>
+          <input type="date" id="work-date" onchange="updateWorkTimeSummary()" class="w-full bg-slate-800 border border-slate-700 focus:border-blue-500 rounded-lg px-2.5 py-1 text-xs text-white font-mono font-bold text-center outline-none">
+        </div>
 
         <!-- Box Input Jam Mulai & Durasi Menit -->
         <div class="grid grid-cols-2 gap-2.5">
@@ -179,6 +191,10 @@
 
         <!-- Ringkasan Waktu Otomatis -->
         <div class="p-3 bg-slate-900 border border-slate-700/80 rounded-xl text-xs space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400 text-[11px]">Tanggal:</span>
+            <span id="calc-work-date" class="font-mono text-cyan-300 font-bold text-xs">-</span>
+          </div>
           <div class="flex items-center justify-between">
             <span class="text-slate-400 text-[11px]">Waktu Mulai:</span>
             <span id="calc-start-time" class="font-mono text-white font-bold text-xs">07:00</span>
@@ -1135,6 +1151,12 @@
       activeTitle = title;
       activeDate = tanggal;
 
+      // Sinkronkan input tanggal pekerjaan dengan tanggal WO
+      const workDateInput = document.getElementById('work-date');
+      if (workDateInput) {
+        workDateInput.value = tanggal || new Date().toISOString().split('T')[0];
+      }
+
       // Sembunyikan empty state placeholder, tampilkan form aktif
       const emptyEl = document.getElementById('empty-wo-placeholder');
       const activeEl = document.getElementById('active-wo-container');
@@ -1265,12 +1287,17 @@
           renderPNCWidget();
         }
 
-        // 3. Sinkronisasi Jam Pengerjaan dari Server jika ada riwayat
+        // 3. Sinkronisasi Jam & Tanggal Pengerjaan dari Server jika ada riwayat
         if (activeDetail.order_confirmation && activeDetail.order_confirmation.length > 0) {
           const firstOc = activeDetail.order_confirmation.find(oc => oc.actual_start_date);
           if (firstOc) {
-            const timePart = (firstOc.actual_start_date || '').split(' ')[1] || '';
+            const rawStart = firstOc.actual_start_date || '';
+            const datePart = rawStart.split(' ')[0] || '';
+            const timePart = rawStart.split(' ')[1] || '';
             const hm = timePart.substring(0, 5);
+            if (datePart && document.getElementById('work-date')) {
+              document.getElementById('work-date').value = datePart;
+            }
             if (hm && document.getElementById('work-start-time')) {
               document.getElementById('work-start-time').value = hm;
             }
@@ -1676,6 +1703,23 @@
       return list;
     }
 
+    function setWorkDateToday() {
+      const today = new Date().toISOString().split('T')[0];
+      const el = document.getElementById('work-date');
+      if (el) {
+        el.value = today;
+        updateWorkTimeSummary();
+      }
+    }
+
+    function setWorkDateWO() {
+      const el = document.getElementById('work-date');
+      if (el) {
+        el.value = activeDate || new Date().toISOString().split('T')[0];
+        updateWorkTimeSummary();
+      }
+    }
+
     function calculateWorkSchedule(baseDate, startHHMM, durationMinutes) {
       const funclocs = getUniqueFunclocs();
       const dur = parseInt(durationMinutes) || 15;
@@ -1683,7 +1727,8 @@
       let curHour = parseInt(startParts[0]) || 7;
       let curMin = parseInt(startParts[1]) || 0;
 
-      const dateStr = baseDate || activeDate || new Date().toISOString().split('T')[0];
+      const workDateInput = document.getElementById('work-date');
+      const dateStr = baseDate || (workDateInput ? workDateInput.value : null) || activeDate || new Date().toISOString().split('T')[0];
 
       const orderConf = [];
       funclocs.forEach((fl) => {
@@ -1720,12 +1765,21 @@
       const badge = document.getElementById('wo-asset-count-badge');
       if (badge) badge.innerText = `${assetCount} Aset`;
 
+      const workDateInput = document.getElementById('work-date');
+      const workDate = (workDateInput && workDateInput.value) ? workDateInput.value : (activeDate || new Date().toISOString().split('T')[0]);
+      if (workDateInput && !workDateInput.value) {
+        workDateInput.value = workDate;
+      }
+
+      const elDate = document.getElementById('calc-work-date');
+      if (elDate) elDate.innerText = workDate;
+
       const startTimeInput = document.getElementById('work-start-time');
       const durInput = document.getElementById('work-duration-min');
       const startVal = startTimeInput ? startTimeInput.value : '07:00';
       const durVal = durInput ? parseInt(durInput.value) || 15 : 15;
 
-      const schedule = calculateWorkSchedule(activeDate, startVal, durVal);
+      const schedule = calculateWorkSchedule(workDate, startVal, durVal);
       if (schedule.length > 0) {
         const firstStart = schedule[0].actual_start_date.substring(11, 16);
         const lastEnd = schedule[schedule.length - 1].actual_end_date.substring(11, 16);
@@ -1763,10 +1817,11 @@
       document.getElementById('cfm-ppka').innerText = info.ppka ? `NIPP: ${info.ppka}` : '- (Belum diisi)';
 
       if (info.orderConf && info.orderConf.length > 0) {
+        const fullStartDate = info.orderConf[0].actual_start_date.substring(0, 10);
         const startStr = info.orderConf[0].actual_start_date.substring(11, 16);
         const endStr = info.orderConf[info.orderConf.length - 1].actual_end_date.substring(11, 16);
         const totalMin = info.orderConf.length * info.duration;
-        document.getElementById('cfm-work-range').innerText = `${startStr} - ${endStr}`;
+        document.getElementById('cfm-work-range').innerText = `${fullStartDate} (${startStr} - ${endStr})`;
         document.getElementById('cfm-work-total').innerText = `${totalMin} Menit (${info.orderConf.length} Aset)`;
       }
 
@@ -2496,9 +2551,10 @@
       const isFinal = type === 'final';
       const storedPNC = getStoredSelectedPNC() || [];
       const selectedPNC = Array.from(new Set([loggedInUserNipp || '72347', ...storedPNC]));
+      const workDateVal = document.getElementById('work-date')?.value || activeDate || new Date().toISOString().split('T')[0];
       const startTimeVal = document.getElementById('work-start-time')?.value || '07:00';
       const durationVal = parseInt(document.getElementById('work-duration-min')?.value) || 15;
-      const orderConfPayload = calculateWorkSchedule(activeDate, startTimeVal, durationVal);
+      const orderConfPayload = calculateWorkSchedule(workDateVal, startTimeVal, durationVal);
 
       const ppkaType = document.querySelector('input[name="ppka-type"]:checked')?.value || 'organic';
       const ppkaDisplay = ppkaType === 'non organic'
@@ -2584,6 +2640,7 @@
         localStorage.setItem('p3ste_ppka_' + activeHid, JSON.stringify(ppkaPayload));
       }
 
+      const workDateVal = document.getElementById('work-date')?.value || activeDate || new Date().toISOString().split('T')[0];
       const lastEndTime = orderConf && orderConf.length > 0 ? orderConf[orderConf.length - 1].actual_end_date : null;
       const latSubmit = lat || document.getElementById('gps-latitude')?.value || '-6.597140';
       const lonSubmit = lon || document.getElementById('gps-longitude')?.value || '106.790510';
@@ -2607,8 +2664,8 @@
             ppka: ppkaPayload,
             pnc: selectedPNC,
             order_confirmation: orderConf,
-            submit_date: isFinal ? (lastEndTime || `${activeDate || '2026-11-07'} 07:15:00`) : null,
-            base_date: activeDate || new Date().toISOString().split('T')[0],
+            submit_date: isFinal ? (lastEndTime || `${workDateVal} 07:15:00`) : null,
+            base_date: workDateVal,
             wo_title: activeTitle,
             latitude: latSubmit,
             longitude: lonSubmit,
