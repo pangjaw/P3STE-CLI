@@ -252,56 +252,31 @@
         </div>
 
         <!-- Tab 2: Foto Upload & Viewer -->
-        <div id="tab-2" class="tab-pane p-5 space-y-5 hidden">
+        <div id="tab-2" class="tab-pane p-5 space-y-4 hidden">
           <!-- Hidden File Input for Single Photo Selection -->
           <input type="file" id="single-photo-input" accept="image/*" onchange="handleSinglePhotoSelected(event)" class="hidden">
 
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/60 pb-3">
             <div>
               <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                <span>📸</span> Dokumentasi Foto Perawatan (0%, 50%, 100%)
+                <span>📸</span> Dokumentasi Foto Perawatan Per Aset (0%, 50%, 100%)
               </h4>
-              <p class="text-xs text-slate-400">Setiap aset di WO memiliki 3 slot foto sesuai server KAI. Anda dapat memilih foto satu per satu secara manual atau mengisi otomatis dari folder.</p>
+              <p class="text-xs text-slate-400">Setiap baris aset dapat diisi via folder, dipilih satu per satu, atau langsung <strong>Drag & Drop (Tarik & Lepas)</strong> file foto ke dalam slot.</p>
             </div>
             <div id="photo-global-stats" class="text-xs px-3 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 font-mono">
               0 Aset • 0 Foto
             </div>
           </div>
 
-          <!-- Folder Auto-Fill Tool (Tetap Dipertahankan) -->
-          <div class="bg-slate-900/60 border border-slate-700/80 rounded-2xl p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-bold text-amber-400 flex items-center gap-1.5">
-                <span>📂</span> Input Foto Berdasarkan Folder (Otomatis 0.jpg, 50.jpg, 100.jpg)
-              </span>
-              <span class="text-[11px] text-slate-400">Pindai folder di komputer / drive jaringan</span>
-            </div>
-
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input type="text" id="photo-folder-input" value="" placeholder="Masukkan path folder foto (misal: D:\Foto\WO_930958 atau Z:\...)" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500">
-              <div class="flex gap-2">
-                <button onclick="scanFolderPhotos()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold text-xs shadow flex items-center gap-1.5 transition">
-                  <span>🔄</span> Cek Foto Folder
-                </button>
-                <button onclick="applyFolderToAllAssets()" id="btn-apply-all-folder" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg font-semibold text-xs shadow flex items-center gap-1.5 transition" title="Terapkan foto folder ini ke seluruh baris aset di bawah">
-                  <span>⚡</span> Terapkan ke Semua Aset
-                </button>
-              </div>
-            </div>
-
-            <!-- Folder Scan Preview Strip -->
-            <div id="folder-preview-box" class="p-3 bg-slate-950/40 border border-slate-800/80 rounded-xl text-xs">
-              <div class="text-slate-400 text-center py-1 text-[11px]">Masukkan path folder di atas lalu klik "Cek Foto Folder" untuk memindai berkas foto.</div>
-            </div>
-          </div>
-
           <!-- Section: Baris Foto Per Aset (Tersinkronisasi dengan Server KAI) -->
           <div class="space-y-4">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="text-xs font-bold text-slate-200 flex items-center gap-1.5 uppercase tracking-wide">
                 <span>📑</span> Daftar Baris Foto Per Aset (Funcloc):
               </div>
-              <span class="text-[11px] text-slate-400">Klik "Pilih Foto" pada slot untuk memilih 1 file foto spesifik</span>
+              <div class="text-[11px] text-slate-400 flex items-center gap-2">
+                <span>💡 Tip: Tarik & Lepas (Drag & Drop) foto ke slot mana saja</span>
+              </div>
             </div>
 
             <div id="assets-photos-container" class="space-y-4">
@@ -1342,6 +1317,7 @@
     // MULTI-ASSET PHOTO MANAGEMENT & SYNC SYSTEM
     // ==========================================
     let assetPhotosState = {}; // key: `${funcloc}_${progress}` => { funcloc, progress, source: 'server'|'local', url, b64, filename, size }
+    let assetFolderPaths = {}; // key: funcloc => folder path string
     let scannedFolderPhotos = [];
     let targetUploadSlot = null; // { funcloc, progress }
 
@@ -1431,10 +1407,33 @@
               <span class="text-[10px] font-mono px-2 py-0.5 rounded font-bold ${assetFilledCount === 3 ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : (assetFilledCount > 0 ? 'bg-amber-950 text-amber-300 border border-amber-500/40' : 'bg-slate-900 text-slate-400 border border-slate-700')}">
                 ${assetFilledCount} / 3 Foto Terisi
               </span>
-              <button onclick="applyFolderToSpecificAsset('${asset.id}')" class="text-[10px] px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg font-medium transition flex items-center gap-1" title="Terapkan foto dari folder ke aset ini">
-                <span>📂</span> Terapkan Folder
-              </button>
             </div>
+          </div>
+
+          <!-- Per-Asset Folder Input Bar -->
+          <div class="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-slate-900/60 border border-slate-700/50 text-xs">
+            <div class="flex items-center gap-1.5 text-slate-300 font-semibold text-[11px] flex-shrink-0">
+              <span>📁</span>
+              <span>Folder Foto:</span>
+            </div>
+            <input type="text" id="folder-input-${asset.id}" 
+              placeholder="Path folder foto (berisi 0.jpg, 50.jpg, 100.jpg)" 
+              value="${assetFolderPaths[asset.id] || ''}"
+              onkeydown="if(event.key==='Enter') applyFolderToAsset('${asset.id}')"
+              class="flex-1 min-w-[200px] bg-slate-950 border border-slate-700 focus:border-blue-500 hover:border-slate-600 rounded-lg px-2.5 py-1 text-slate-200 text-xs font-mono outline-none transition">
+            <button onclick="applyFolderToAsset('${asset.id}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold text-xs shadow flex items-center gap-1 transition">
+              <span>⚡</span> Terapkan Folder
+            </button>
+            ${idx === 0 && assetList.length > 1 ? `
+            <button onclick="applyFolderToAllAssetsFromFirst()" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg font-bold text-xs shadow flex items-center gap-1 transition" title="Terapkan path folder Aset 1 ke seluruh aset lainnya">
+              <span>👥</span> Samakan ke Semua Aset
+            </button>
+            ` : ''}
+            ${idx > 0 ? `
+            <button onclick="copyFolderFromFirst('${asset.id}')" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-xs font-medium transition" title="Gunakan path folder yang sama dengan Aset 1">
+              Sama dgn Aset 1
+            </button>
+            ` : ''}
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1452,7 +1451,11 @@
 
             const isServer = photo.source === 'server';
             cardHtml += `
-              <div class="group bg-slate-900/90 border border-slate-700 hover:border-slate-500 rounded-xl overflow-hidden shadow flex flex-col transition">
+              <div id="slot-box-${asset.id}-${prog}"
+                   ondragover="handlePhotoDragOver(event, '${asset.id}', ${prog})" 
+                   ondragleave="handlePhotoDragLeave(event, '${asset.id}', ${prog})" 
+                   ondrop="handlePhotoDrop(event, '${asset.id}', ${prog})"
+                   class="group bg-slate-900/90 border border-slate-700 hover:border-slate-500 rounded-xl overflow-hidden shadow flex flex-col transition duration-150">
                 <div class="px-2.5 py-1.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between text-[10px]">
                   <span class="font-bold border px-1.5 py-0.5 rounded ${progBadgeColor}">${progLabel}</span>
                   <span class="font-bold ${isServer ? 'text-emerald-400' : 'text-amber-400'}">
@@ -1470,7 +1473,7 @@
                 <div class="p-2 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-[11px] gap-1">
                   <span class="text-slate-300 font-mono truncate max-w-[120px]" title="${photo.filename}">${photo.filename}</span>
                   <div class="flex items-center gap-1 flex-shrink-0">
-                    <button onclick="chooseSinglePhoto('${asset.id}', ${prog})" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded text-[10px]" title="Ganti foto ini">Ganti</button>
+                    <button onclick="chooseSinglePhoto('${asset.id}', ${prog})" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded text-[10px]" title="Pilih berkas dari dialog">Ganti</button>
                     ${!isServer ? `<button onclick="deleteSinglePhoto('${asset.id}', ${prog})" class="px-1.5 py-0.5 bg-rose-950/80 hover:bg-rose-800 text-rose-300 rounded text-[10px]" title="Hapus foto ini">✕</button>` : ''}
                   </div>
                 </div>
@@ -1478,14 +1481,19 @@
             `;
           } else {
             cardHtml += `
-              <div class="bg-slate-900/40 border border-dashed border-slate-700 hover:border-blue-500/60 rounded-xl p-3 flex flex-col items-center justify-center text-center transition min-h-[170px]">
-                <div class="w-full flex items-center justify-between mb-2 text-[10px]">
+              <div id="slot-box-${asset.id}-${prog}"
+                   ondragover="handlePhotoDragOver(event, '${asset.id}', ${prog})" 
+                   ondragleave="handlePhotoDragLeave(event, '${asset.id}', ${prog})" 
+                   ondrop="handlePhotoDrop(event, '${asset.id}', ${prog})"
+                   class="bg-slate-900/40 border-2 border-dashed border-slate-700 hover:border-blue-500/80 rounded-xl p-3 flex flex-col items-center justify-center text-center transition duration-150 min-h-[170px]">
+                <div class="w-full flex items-center justify-between mb-1.5 text-[10px]">
                   <span class="font-bold border px-1.5 py-0.5 rounded ${progBadgeColor}">${progLabel}</span>
                   <span class="text-slate-500">Kosong</span>
                 </div>
                 <div class="text-2xl mb-1 text-slate-500 opacity-60">📷</div>
-                <div class="text-[11px] text-slate-400 mb-2 font-medium">Belum ada foto</div>
-                <button onclick="chooseSinglePhoto('${asset.id}', ${prog})" class="w-full py-1.5 px-2 bg-blue-600/80 hover:bg-blue-600 text-white rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition shadow">
+                <div class="text-[11px] text-slate-300 font-semibold mb-0.5">Tarik & Lepas Foto (Drag & Drop)</div>
+                <div class="text-[10px] text-slate-400 mb-2.5">atau pilih berkas satuan</div>
+                <button type="button" onclick="chooseSinglePhoto('${asset.id}', ${prog})" class="w-full py-1.5 px-2 bg-blue-600/80 hover:bg-blue-600 text-white rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition shadow">
                   <span>📁</span> Pilih Foto (${prog}%)
                 </button>
               </div>
@@ -1514,8 +1522,45 @@
     }
 
     // ==========================================
-    // SINGLE PHOTO FILE PICKER
+    // DRAG AND DROP & SINGLE PHOTO FILE PICKER
     // ==========================================
+    function handlePhotoDragOver(event, funcloc, prog) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      const box = document.getElementById(`slot-box-${funcloc}-${prog}`);
+      if (box) {
+        box.classList.add('border-blue-400', 'bg-blue-950/60', 'ring-2', 'ring-blue-400/60');
+      }
+    }
+
+    function handlePhotoDragLeave(event, funcloc, prog) {
+      event.preventDefault();
+      event.stopPropagation();
+      const box = document.getElementById(`slot-box-${funcloc}-${prog}`);
+      if (box) {
+        box.classList.remove('border-blue-400', 'bg-blue-950/60', 'ring-2', 'ring-blue-400/60');
+      }
+    }
+
+    function handlePhotoDrop(event, funcloc, prog) {
+      event.preventDefault();
+      event.stopPropagation();
+      const box = document.getElementById(`slot-box-${funcloc}-${prog}`);
+      if (box) {
+        box.classList.remove('border-blue-400', 'bg-blue-950/60', 'ring-2', 'ring-blue-400/60');
+      }
+
+      const dt = event.dataTransfer;
+      if (!dt || !dt.files || dt.files.length === 0) return;
+      const file = dt.files[0];
+      if (!file.type || !file.type.startsWith('image/')) {
+        alert(`Berkas '${file.name}' bukan merupakan gambar yang valid.`);
+        return;
+      }
+      processSinglePhotoFile(file, funcloc, prog);
+    }
+
     function chooseSinglePhoto(funcloc, progress) {
       targetUploadSlot = { funcloc, progress };
       const input = document.getElementById('single-photo-input');
@@ -1528,16 +1573,20 @@
     function handleSinglePhotoSelected(event) {
       const file = event.target.files[0];
       if (!file || !targetUploadSlot) return;
+      processSinglePhotoFile(file, targetUploadSlot.funcloc, targetUploadSlot.progress);
+      targetUploadSlot = null;
+    }
 
+    function processSinglePhotoFile(file, funcloc, progress) {
       const reader = new FileReader();
       reader.onload = function(e) {
         const dataUrl = e.target.result;
         const b64 = dataUrl.split(',')[1] || '';
-        const key = `${targetUploadSlot.funcloc}_${targetUploadSlot.progress}`;
+        const key = `${funcloc}_${progress}`;
 
         assetPhotosState[key] = {
-          funcloc: targetUploadSlot.funcloc,
-          progress: targetUploadSlot.progress,
+          funcloc: funcloc,
+          progress: progress,
           source: 'local',
           url: dataUrl,
           b64: b64,
@@ -1545,8 +1594,7 @@
           size: `${(file.size / 1024).toFixed(1)} KB`
         };
 
-        log(`[FOTO] File '${file.name}' dipilih untuk [${targetUploadSlot.funcloc}] ${targetUploadSlot.progress}%.`);
-        targetUploadSlot = null;
+        log(`[FOTO] File '${file.name}' (${(file.size / 1024).toFixed(1)} KB) dimasukkan ke [${funcloc}] ${progress}%.`);
         renderAssetPhotoGrid();
       };
       reader.readAsDataURL(file);
@@ -1562,156 +1610,85 @@
     }
 
     // ==========================================
-    // FOLDER AUTO-FILL ENGINE
+    // PER-ASSET FOLDER ENGINE
     // ==========================================
-    async function scanFolderPhotos() {
-      const folderInput = document.getElementById('photo-folder-input');
-      const folder = (folderInput ? folderInput.value : '').trim();
-      const previewBox = document.getElementById('folder-preview-box');
-      if (!previewBox) return;
-
+    async function applyFolderToAsset(funcloc) {
+      const input = document.getElementById(`folder-input-${funcloc}`);
+      const folder = (input ? input.value : (assetFolderPaths[funcloc] || '')).trim();
       if (!folder) {
-        previewBox.innerHTML = '<div class="text-slate-400 text-center py-2 text-[11px]">Masukkan path folder di atas lalu klik "Cek Foto Folder" untuk memindai berkas foto.</div>';
-        scannedFolderPhotos = [];
+        alert('Masukkan path folder foto terlebih dahulu.');
         return;
       }
-
-      previewBox.innerHTML = '<div class="py-3 text-center text-slate-400 text-xs animate-pulse">Memindai folder foto di komputer/jaringan...</div>';
+      assetFolderPaths[funcloc] = folder;
 
       try {
         const assetList = getActiveAssetList();
-        const firstFl = assetList[0]?.id || '';
-        const res = await fetch(`/api/scan-photos?folder=${encodeURIComponent(folder)}&funcloc=${encodeURIComponent(firstFl)}`);
+        const assetObj = assetList.find(a => a.id === funcloc);
+        const desc = assetObj ? assetObj.desc : '';
+
+        log(`Memindai folder untuk [${funcloc}]: ${folder} ...`);
+        const res = await fetch(`/api/scan-photos?folder=${encodeURIComponent(folder)}&funcloc=${encodeURIComponent(funcloc)}&desc=${encodeURIComponent(desc)}`);
         const data = await res.json();
+
         if (data.status === 200) {
-          scannedFolderPhotos = data.photos || [];
-          renderFolderPreviewStrip(scannedFolderPhotos, data.found_count);
-          log(`[SCAN] Terdeteksi ${data.found_count} dari 3 foto di folder: ${folder}`);
+          const foundPhotos = (data.photos || []).filter(p => p.found && p.b64);
+          if (foundPhotos.length === 0) {
+            alert(`Folder ditemukan, tetapi tidak ada berkas foto (0.jpg, 50.jpg, 100.jpg) untuk [${funcloc}].`);
+            return;
+          }
+          foundPhotos.forEach(p => {
+            const key = `${funcloc}_${p.progress}`;
+            assetPhotosState[key] = {
+              funcloc: funcloc,
+              progress: p.progress,
+              source: 'local',
+              url: p.url,
+              b64: p.b64,
+              filename: p.filename,
+              size: p.size
+            };
+          });
+          log(`[FOTO] ${foundPhotos.length} foto berhasil diterapkan ke aset [${funcloc}] dari folder ${folder}.`);
+          renderAssetPhotoGrid();
         } else {
-          previewBox.innerHTML = `
-            <div class="p-2.5 bg-red-950/40 border border-red-800 rounded-xl text-red-300 text-xs">
-              <div class="font-bold">Folder Tidak Ditemukan:</div>
-              <div class="text-[11px] font-mono mt-0.5">${data.message || folder}</div>
-            </div>`;
-          log(`[!] Scan folder gagal: ${data.message}`);
+          alert(`Gagal memindai folder: ${data.message || 'Folder tidak ditemukan'}`);
+          log(`[!] Scan folder gagal untuk [${funcloc}]: ${data.message}`);
         }
       } catch (err) {
-        previewBox.innerHTML = `<div class="p-2.5 bg-red-950/40 border border-red-800 rounded-xl text-red-300 text-xs">Error: ${err.message}</div>`;
+        alert(`Error membaca folder: ${err.message}`);
       }
     }
 
-    function renderFolderPreviewStrip(photos, foundCount) {
-      const previewBox = document.getElementById('folder-preview-box');
-      if (!previewBox) return;
-
-      if (!photos || photos.length === 0) {
-        previewBox.innerHTML = '<div class="text-slate-400 text-center py-2 text-[11px]">Tidak ada foto ditemukan di folder tersebut.</div>';
-        return;
-      }
-
-      let html = `
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-2 pb-1.5 border-b border-slate-800">
-          <div class="text-xs font-semibold ${foundCount === 3 ? 'text-emerald-400' : 'text-amber-400'} flex items-center gap-1.5">
-            <span>${foundCount === 3 ? '✓' : '⚠️'}</span>
-            <span>Terdeteksi ${foundCount} dari 3 foto di folder</span>
-          </div>
-          <button onclick="applyFolderToAllAssets()" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded text-[11px] font-bold shadow flex items-center gap-1">
-            <span>⚡</span> Terapkan ke Seluruh Baris Aset
-          </button>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-      `;
-
-      photos.forEach(ph => {
-        if (ph.found) {
-          html += `
-            <div class="bg-slate-900 border border-slate-700/80 rounded-lg p-2 flex items-center gap-2">
-              <div class="w-12 h-10 rounded bg-slate-950 overflow-hidden flex-shrink-0">
-                <img src="${ph.url}" alt="${ph.label}" class="w-full h-full object-cover">
-              </div>
-              <div class="truncate text-[11px]">
-                <div class="font-bold text-white">${ph.label}</div>
-                <div class="text-[10px] text-slate-400 font-mono truncate">${ph.filename} (${ph.size})</div>
-              </div>
-            </div>
-          `;
-        } else {
-          html += `
-            <div class="bg-slate-900/40 border border-dashed border-slate-800 rounded-lg p-2 flex items-center gap-2 text-slate-500 text-[11px]">
-              <span class="text-base opacity-40">✕</span>
-              <div>
-                <div>${ph.label}</div>
-                <div class="text-[10px] text-rose-400">Berkas tidak ada</div>
-              </div>
-            </div>
-          `;
-        }
-      });
-
-      html += `</div>`;
-      previewBox.innerHTML = html;
-    }
-
-    function applyFolderToAllAssets() {
-      if (!scannedFolderPhotos || scannedFolderPhotos.length === 0) {
-        alert('Silakan Cek Foto Folder terlebih dahulu.');
-        return;
-      }
-      const foundPhotos = scannedFolderPhotos.filter(p => p.found && p.b64);
-      if (foundPhotos.length === 0) {
-        alert('Tidak ada berkas foto valid (0.jpg, 50.jpg, 100.jpg) di folder.');
-        return;
-      }
-
+    function copyFolderFromFirst(targetFuncloc) {
       const assetList = getActiveAssetList();
-      let count = 0;
-
-      assetList.forEach(asset => {
-        foundPhotos.forEach(p => {
-          const key = `${asset.id}_${p.progress}`;
-          assetPhotosState[key] = {
-            funcloc: asset.id,
-            progress: p.progress,
-            source: 'local',
-            url: p.url,
-            b64: p.b64,
-            filename: p.filename,
-            size: p.size
-          };
-          count++;
-        });
-      });
-
-      log(`[FOTO] ${count} foto dari folder berhasil diterapkan ke seluruh ${assetList.length} aset.`);
-      renderAssetPhotoGrid();
+      if (assetList.length === 0) return;
+      const firstFl = assetList[0].id;
+      const firstFolder = assetFolderPaths[firstFl] || (document.getElementById(`folder-input-${firstFl}`)?.value || '').trim();
+      if (!firstFolder) {
+        alert('Folder pada Aset 1 masih kosong. Masukkan path folder pada Aset 1 terlebih dahulu.');
+        return;
+      }
+      assetFolderPaths[targetFuncloc] = firstFolder;
+      const input = document.getElementById(`folder-input-${targetFuncloc}`);
+      if (input) input.value = firstFolder;
+      applyFolderToAsset(targetFuncloc);
     }
 
-    function applyFolderToSpecificAsset(funcloc) {
-      if (!scannedFolderPhotos || scannedFolderPhotos.length === 0) {
-        alert('Silakan Cek Foto Folder terlebih dahulu.');
+    async function applyFolderToAllAssetsFromFirst() {
+      const assetList = getActiveAssetList();
+      if (assetList.length === 0) return;
+      const firstFl = assetList[0].id;
+      const firstFolder = assetFolderPaths[firstFl] || (document.getElementById(`folder-input-${firstFl}`)?.value || '').trim();
+      if (!firstFolder) {
+        alert('Folder pada Aset 1 masih kosong. Masukkan path folder pada Aset 1 terlebih dahulu.');
         return;
       }
-      const foundPhotos = scannedFolderPhotos.filter(p => p.found && p.b64);
-      if (foundPhotos.length === 0) {
-        alert('Tidak ada berkas foto valid di folder.');
-        return;
+      for (const asset of assetList) {
+        assetFolderPaths[asset.id] = firstFolder;
+        const input = document.getElementById(`folder-input-${asset.id}`);
+        if (input) input.value = firstFolder;
+        await applyFolderToAsset(asset.id);
       }
-
-      foundPhotos.forEach(p => {
-        const key = `${funcloc}_${p.progress}`;
-        assetPhotosState[key] = {
-          funcloc: funcloc,
-          progress: p.progress,
-          source: 'local',
-          url: p.url,
-          b64: p.b64,
-          filename: p.filename,
-          size: p.size
-        };
-      });
-
-      log(`[FOTO] Foto dari folder berhasil diterapkan ke aset [${funcloc}].`);
-      renderAssetPhotoGrid();
     }
 
     // ==========================================
