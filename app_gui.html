@@ -230,15 +230,18 @@
 
         <!-- Tab 1: Checklist Items -->
         <div id="tab-1" class="tab-pane p-5 space-y-3">
-          <div class="border border-slate-700 rounded-xl overflow-hidden shadow-sm max-h-[72vh] overflow-y-auto custom-scroll relative">
-            <table class="w-full text-left text-xs border-collapse">
+          <div class="border border-slate-700 rounded-xl overflow-x-auto max-h-[72vh] overflow-y-auto custom-scroll relative">
+            <table class="w-full min-w-[880px] text-left text-xs border-collapse">
               <thead class="bg-slate-900 text-slate-300 text-[11px] sticky top-0 z-10 border-b border-slate-700 shadow-sm">
                 <tr>
-                  <th class="py-2.5 px-3 w-10 text-center sticky top-0 bg-slate-900">No</th>
-                  <th class="py-2.5 px-3 w-28 sticky top-0 bg-slate-900">Funcloc</th>
-                  <th class="py-2.5 px-3 sticky top-0 bg-slate-900">Item Pemeriksaan</th>
-                  <th class="py-2.5 px-3 w-40 sticky top-0 bg-slate-900">Standar Acuan</th>
-                  <th class="py-2.5 px-3 w-36 text-center sticky top-0 bg-slate-900">Hasil (Input)</th>
+                  <th class="py-2.5 px-2.5 w-10 text-center sticky top-0 bg-slate-900">No</th>
+                  <th class="py-2.5 px-2.5 w-24 sticky top-0 bg-slate-900">Funcloc</th>
+                  <th class="py-2.5 px-2.5 w-44 sticky top-0 bg-slate-900">Deskripsi Aset</th>
+                  <th class="py-2.5 px-2 w-20 text-center sticky top-0 bg-slate-900">ID Butir</th>
+                  <th class="py-2.5 px-3 min-w-[180px] sticky top-0 bg-slate-900">Item Pemeriksaan</th>
+                  <th class="py-2.5 px-2.5 w-32 sticky top-0 bg-slate-900">Standar Acuan</th>
+                  <th class="py-2.5 px-2 w-24 text-center sticky top-0 bg-slate-900">Tipe Butir</th>
+                  <th class="py-2.5 px-3 w-32 text-center sticky top-0 bg-slate-900">Hasil (Input)</th>
                 </tr>
               </thead>
               <tbody id="checklist-body" class="divide-y divide-slate-800 bg-slate-900/40">
@@ -705,7 +708,7 @@
 
     async function loadActiveWODetail(hid) {
       const tbody = document.getElementById('checklist-body');
-      tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-500">Mengambil butir checklist dari server...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="py-4 text-center text-slate-500">Mengambil butir checklist dari server...</td></tr>';
       try {
         const res = await fetch(`/api/wo-detail?hid=${hid}`);
         const data = await res.json();
@@ -720,7 +723,7 @@
         // Pindai folder lokal / drive Z
         await scanFolderPhotos();
       } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-red-400">Error: ${e.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-4 text-center text-red-400">Error: ${e.message}</td></tr>`;
       }
     }
 
@@ -733,9 +736,10 @@
         if (!it.result_type) {
           tr.className = 'bg-slate-800 font-bold border-t border-b border-slate-700 text-blue-300';
           tr.innerHTML = `
-            <td colspan="5" class="py-2.5 px-3">
+            <td colspan="8" class="py-2.5 px-3">
               <span class="text-orange-400 font-mono mr-2">▶</span> ${it.item_care || it.category || 'BAGIAN PEMERIKSAAN'}
               ${it.funcloc ? `<span class="ml-2 px-2 py-0.5 rounded text-[10px] bg-blue-950/80 border border-blue-500/40 text-blue-300 font-mono">${it.funcloc}</span>` : ''}
+              ${it.asset_desc ? `<span class="ml-2 text-slate-400 font-normal text-[11px]">- ${it.asset_desc}</span>` : ''}
             </td>
           `;
           tbody.appendChild(tr);
@@ -743,20 +747,29 @@
         }
 
         itemNumber++;
-        tr.className = 'hover:bg-slate-800/50 transition';
+        const typeBadge = it.result_type === 'ryt' 
+          ? '<span class="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono whitespace-nowrap">Ya/- (ryt)</span>'
+          : (it.result_type === 'rbt' 
+            ? '<span class="px-1.5 py-0.5 rounded bg-blue-950/80 border border-blue-500/30 text-blue-300 text-[10px] font-mono whitespace-nowrap">Baik/Rusak (rbt)</span>'
+            : '<span class="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-500/30 text-amber-300 text-[10px] font-mono whitespace-nowrap">Teks/Angka</span>');
+
+        tr.className = 'hover:bg-slate-800/50 transition border-b border-slate-800/60';
         tr.innerHTML = `
-          <td class="py-2.5 px-3 text-center text-slate-400 font-mono font-semibold">${itemNumber}</td>
-          <td class="py-2.5 px-3 font-mono text-blue-400 font-semibold">${it.funcloc || '-'}</td>
-          <td class="py-2.5 px-3 text-slate-200 leading-relaxed">${it.item_care || '-'}</td>
-          <td class="py-2.5 px-3 text-slate-400 italic text-[11px]">${it.reference || '-'}</td>
+          <td class="py-2.5 px-2.5 text-center text-slate-400 font-mono font-semibold">${itemNumber}</td>
+          <td class="py-2.5 px-2.5 font-mono text-blue-400 font-semibold">${it.funcloc || '-'}</td>
+          <td class="py-2.5 px-2.5 text-slate-300 text-[11px] leading-snug">${it.asset_desc || '-'}</td>
+          <td class="py-2.5 px-2 text-center font-mono text-slate-400 text-[11px]">${it.item_id || '-'}</td>
+          <td class="py-2.5 px-3 text-slate-200 leading-relaxed font-medium">${it.item_care || '-'}</td>
+          <td class="py-2.5 px-2.5 text-slate-400 italic text-[11px]">${it.reference || '-'}</td>
+          <td class="py-2.5 px-2 text-center">${typeBadge}</td>
           <td class="py-2.5 px-3 text-center">
             ${it.result_type === 'ryt' ? `
-              <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-medium focus:border-orange-500 font-mono">
+              <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white font-medium focus:border-orange-500 font-mono">
                 <option value="Ya" ${it.current_result === 'Ya' ? 'selected' : ''}>Ya</option>
                 <option value="-" ${(it.current_result === '-' || it.current_result === 'Tidak') ? 'selected' : ''}>-</option>
               </select>
             ` : (it.result_type === 'rbt' ? `
-              <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-medium focus:border-orange-500">
+              <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white font-medium focus:border-orange-500">
                 <option value="Baik" ${it.current_result === 'Baik' ? 'selected' : ''}>Baik</option>
                 <option value="Rusak" ${it.current_result === 'Rusak' ? 'selected' : ''}>Rusak</option>
               </select>
