@@ -376,7 +376,7 @@ class P3SteClient:
         if not target_nipp:
             return None
 
-        for ep in ["pkptb/users/all", "pkptb/users", "users"]:
+        for ep in ["pkptb/users/all", "users/all", "pkptb/users", "users"]:
             try:
                 r = self.request_with_retry("GET", f"{BASE_URL}/{ep}", params={"search": target_nipp}, timeout=15)
                 if r.status_code == 200:
