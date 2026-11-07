@@ -156,7 +156,7 @@ def export_to_excel(checklist_header_id, title, flat_items, output_path):
     # Sub banner info
     ws.merge_cells("A2:H2")
     info_cell = ws["A2"]
-    info_cell.value = f"Panduan: Isi kolom 'Hasil Pemeriksaan (Input)'. Nilai pilihan: Ya/Tidak (tipe ryt), Baik/Rusak (tipe rbt), atau angka/teks."
+    info_cell.value = f"Panduan: Isi kolom 'Hasil Pemeriksaan (Input)'. Nilai pilihan: Ya/- (tipe ryt), Baik/Rusak (tipe rbt), atau angka/teks."
     info_cell.font = Font(name="Calibri", size=10, italic=True, color="FFFFFF")
     info_cell.fill = PatternFill(start_color="3B82F6", end_color="3B82F6", fill_type="solid")
     info_cell.alignment = Alignment(horizontal="center", vertical="center")
@@ -195,7 +195,7 @@ def export_to_excel(checklist_header_id, title, flat_items, output_path):
     ws.cell(row=4, column=8).fill = PatternFill(start_color="B45309", end_color="B45309", fill_type="solid")
 
     # Data Validation Dropdowns
-    dv_ryt = DataValidation(type="list", formula1='"Ya,Tidak"', allow_blank=True)
+    dv_ryt = DataValidation(type="list", formula1='"Ya,-"', allow_blank=True)
     dv_rbt = DataValidation(type="list", formula1='"Baik,Rusak,Tidak Baik"', allow_blank=True)
     ws.add_data_validation(dv_ryt)
     ws.add_data_validation(dv_rbt)
@@ -217,7 +217,7 @@ def export_to_excel(checklist_header_id, title, flat_items, output_path):
             row_idx += 1
             continue
             
-        type_label = "Pilihan Ya/Tidak (ryt)" if rtype == "ryt" else ("Pilihan Baik/Rusak (rbt)" if rtype == "rbt" else "Isian Teks/Angka (text)")
+        type_label = "Pilihan Ya/- (ryt)" if rtype == "ryt" else ("Pilihan Baik/Rusak (rbt)" if rtype == "rbt" else "Isian Teks/Angka (text)")
         
         ws.cell(row=row_idx, column=1, value=counter).alignment = Alignment(horizontal="center", vertical="center")
         ws.cell(row=row_idx, column=2, value=item.get("funcloc")).alignment = Alignment(horizontal="center", vertical="center")
@@ -228,7 +228,10 @@ def export_to_excel(checklist_header_id, title, flat_items, output_path):
         ws.cell(row=row_idx, column=7, value=type_label).alignment = Alignment(horizontal="center", vertical="center")
         
         # Kolom Input Hasil (Editable)
-        cell_input = ws.cell(row=row_idx, column=8, value=item.get("current_result") or "")
+        curr_val = item.get("current_result")
+        if rtype == "ryt" and curr_val in ["Tidak", "-", "tidak"]:
+            curr_val = "-"
+        cell_input = ws.cell(row=row_idx, column=8, value=curr_val or "")
         cell_input.fill = input_fill
         cell_input.alignment = Alignment(horizontal="center", vertical="center")
         cell_input.font = Font(name="Calibri", size=10, bold=True, color="000000")
@@ -345,8 +348,8 @@ def import_from_excel(file_path):
             low = clean_res.lower()
             if low in ["ya", "y", "yes", "true", "ok"]:
                 final_res = "Ya"
-            elif low in ["tidak", "t", "no", "false"]:
-                final_res = "Tidak"
+            elif low in ["tidak", "t", "no", "false", "-", "strip", "--"]:
+                final_res = "-"
             elif low in ["baik", "b", "normal"]:
                 final_res = "Baik"
             elif low in ["rusak", "tidak baik", "nok"]:

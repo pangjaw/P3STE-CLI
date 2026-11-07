@@ -448,7 +448,7 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
         
         pct = (filled_count / total_items * 100) if total_items > 0 else 0
         print(f" Status Keterisian Server : {filled_count} / {total_items} butir terisi ({pct:.1f}%)")
-        print(f" Komposisi Butir Form     : {ryt_count} Pilihan Ya/Tidak (ryt) | {rbt_count} Pilihan Baik/Rusak (rbt) | {text_count} Teks/Angka")
+        print(f" Komposisi Butir Form     : {ryt_count} Pilihan Ya/- (ryt) | {rbt_count} Pilihan Baik/Rusak (rbt) | {text_count} Teks/Angka")
         print("-" * 70)
         print(" PILIHAN AKSI:")
         print(" [1] Auto-Fill Cepat (Set Semua Pilihan Ganda 'Normal / Baik / Ya')")
@@ -468,7 +468,7 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
             
             print("\n RINGKASAN DATA YANG AKAN DI-UPDATE KE SERVER:")
             print("-" * 70)
-            print(f" • Butir Pilihan Ya/Tidak (ryt) diset 'Ya'   : {stats['ryt_filled']} butir")
+            print(f" • Butir Pilihan Ya/- (ryt) diset 'Ya'       : {stats['ryt_filled']} butir")
             print(f" • Butir Pilihan Baik/Rusak (rbt) diset 'Baik': {stats['rbt_filled']} butir")
             if stats['empty_text_needed'] > 0:
                 print(f" • Butir Teks/Angka (Belum Diisi)             : {stats['empty_text_needed']} butir (Bisa diisi via Excel)")

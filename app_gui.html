@@ -603,9 +603,9 @@
           <td class="py-2.5 px-3 text-slate-400 italic text-[11px]">${it.reference || '-'}</td>
           <td class="py-2.5 px-3 text-center">
             ${it.result_type === 'ryt' ? `
-              <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-medium focus:border-orange-500">
-                <option value="Ya" ${it.current_result === 'Ya' ? 'selected' : ''}>Ya (Normal)</option>
-                <option value="Tidak" ${it.current_result === 'Tidak' ? 'selected' : ''}>Tidak</option>
+              <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-medium focus:border-orange-500 font-mono">
+                <option value="Ya" ${it.current_result === 'Ya' ? 'selected' : ''}>Ya</option>
+                <option value="-" ${(it.current_result === '-' || it.current_result === 'Tidak') ? 'selected' : ''}>-</option>
               </select>
             ` : (it.result_type === 'rbt' ? `
               <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-medium focus:border-orange-500">
