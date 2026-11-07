@@ -446,10 +446,19 @@
       }
     }
 
+    let currentAbortController = null;
+
     async function loadWOs() {
+      if (currentAbortController) {
+        currentAbortController.abort();
+      }
+      currentAbortController = new AbortController();
+      const signal = currentAbortController.signal;
+
       const dateVal = document.getElementById('filter-date').value.trim();
       const listContainer = document.getElementById('wo-list');
-      listContainer.innerHTML = '<div class="p-3 text-slate-500 text-center">Memuat daftar Work Order...</div>';
+      const typeLabel = currentTypeFilter === 'all' ? 'Work Order' : (currentTypeFilter === 'perawatan' ? 'Perawatan' : 'Pemeriksaan');
+      listContainer.innerHTML = `<div class="p-6 text-slate-400 text-center flex flex-col items-center gap-2"><div class="w-5 h-5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin"></div><span class="text-xs">Memuat daftar ${typeLabel}...</span></div>`;
 
       let url = `/api/wos?page=${currentPage}&limit=15`;
       if (currentStatusFilter !== 'all') {
@@ -463,18 +472,32 @@
       }
 
       try {
-        const res = await fetch(url);
+        const res = await fetch(url, { signal });
         const data = await res.json();
-        const items = data.content?.data || [];
-        totalPages = data.content?.last_page || 1;
-        currentPage = data.content?.current_page || 1;
+        const rawItems = data.content?.data || [];
+        
+        // Client-side safeguard to ensure strictly matching type
+        const items = rawItems.filter(w => {
+          if (currentTypeFilter === 'all') return true;
+          const titleUpper = (w.title || '').toUpperCase();
+          const isPemeriksaan = titleUpper.includes('PEMERIKSAAN') || w.type_id === 1;
+          const isPerawatan = titleUpper.includes('PERAWATAN') || w.type_id === 2;
+          if (currentTypeFilter === 'pemeriksaan') return isPemeriksaan;
+          if (currentTypeFilter === 'perawatan') return isPerawatan;
+          return true;
+        });
 
-        document.getElementById('wo-count').innerText = `${data.content?.total || items.length} WO`;
+        const totalItems = data.content?.total || rawItems.length;
+        const perPage = data.content?.limit || 15;
+        totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+        currentPage = data.content?.page || currentPage || 1;
+
+        document.getElementById('wo-count').innerText = `${currentTypeFilter === 'all' ? totalItems : items.length} WO`;
         document.getElementById('page-indicator').innerText = `Halaman ${currentPage} / ${totalPages}`;
         
         listContainer.innerHTML = '';
         if (items.length === 0) {
-          listContainer.innerHTML = '<div class="p-4 text-slate-500 text-center">Tidak ada WO dengan kriteria ini.</div>';
+          listContainer.innerHTML = `<div class="p-4 text-slate-500 text-center">Tidak ada ${typeLabel} dengan kriteria ini.</div>`;
           return;
         }
 
@@ -521,6 +544,8 @@
           listContainer.appendChild(div);
         });
       } catch (e) {
+        if (e.name === 'AbortError') return;
+        console.error(e);
         listContainer.innerHTML = `<div class="p-3 text-red-400">Gagal memuat WO: ${e.message}</div>`;
       }
     }

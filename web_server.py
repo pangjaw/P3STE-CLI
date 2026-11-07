@@ -3,7 +3,7 @@ import sys
 import json
 import base64
 import urllib.parse
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import HTTPServer, ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from p3ste_client import P3SteClient, load_daily_schedule, save_daily_schedule, get_next_available_time, generate_order_confirmation
 import checklist_form
@@ -51,7 +51,9 @@ class P3SteHandler(BaseHTTPRequestHandler):
             type_filter = qs.get('type', [None])[0]
             status_int = int(status) if status and status.isdigit() else None
             try:
-                res = client.get_daftar_perawatan(page=page, status=status_int, tanggal_program=date_filter, limit=15)
+                # Fetch a larger batch when type filter is active so we have enough items after filtering
+                fetch_limit = 30 if type_filter in ['pemeriksaan', 'perawatan'] else 15
+                res = client.get_daftar_perawatan(page=page, status=status_int, tanggal_program=date_filter, limit=fetch_limit)
                 # Filter jenis kegiatan: Pemeriksaan / Perawatan jika dipilih
                 if type_filter and type_filter in ['pemeriksaan', 'perawatan'] and 'content' in res and 'data' in res['content']:
                     raw_items = res['content']['data']
@@ -63,7 +65,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
                             filtered.append(it)
                         elif type_filter == 'perawatan' and ('PERAWATAN' in title_upper or t_id == 2):
                             filtered.append(it)
-                    res['content']['data'] = filtered
+                    res['content']['data'] = filtered[:15]
                 self.send_json(res)
             except Exception as e:
                 self.send_json({'status': 500, 'message': str(e)}, status=500)
@@ -359,7 +361,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
             self.send_json({'status': 404, 'message': 'Not Found'}, status=404)
 
 def run_server():
-    server = HTTPServer(('127.0.0.1', PORT), P3SteHandler)
+    server = ThreadingHTTPServer(('127.0.0.1', PORT), P3SteHandler)
     print(f"[*] P3-STE Web App Server berjalan di http://localhost:{PORT}")
     try:
         server.serve_forever()
