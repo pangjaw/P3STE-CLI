@@ -272,7 +272,7 @@
               <span class="text-[11px] text-slate-400 font-normal">Format: <code class="text-slate-300">0.jpg</code>, <code class="text-slate-300">50.jpg</code>, <code class="text-slate-300">100.jpg</code></span>
             </label>
             <div class="flex gap-2">
-              <input type="text" id="photo-folder-input" value="Z:\7.IMO\5. IMO 2025\1. PERAWATAN\FOTO\5. Mei\03_export_foto\BTP BD\CATUDAYA\BTT" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500">
+              <input type="text" id="photo-folder-input" value="" placeholder="Masukkan path folder foto (misal: D:\Foto\WO_930958 atau Z:\...)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500">
               <button onclick="scanFolderPhotos()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold shadow flex items-center gap-1.5 transition">
                 <span>🔄</span> Cek Foto
               </button>
@@ -285,7 +285,7 @@
               <span>📁</span> Foto Lokal Siap Diunggah:
             </div>
             <div id="photo-preview-box" class="p-4 bg-slate-900/60 border border-slate-700 rounded-xl space-y-3 text-xs">
-              <div class="text-slate-400 py-3 text-center">Klik "Cek Foto" untuk memindai berkas foto di folder.</div>
+              <div class="text-slate-400 py-3 text-center">Belum ada folder foto lokal yang dipilih. Masukkan path folder di atas lalu klik "Cek Foto".</div>
             </div>
           </div>
 
@@ -317,7 +317,8 @@
               <div class="font-bold text-orange-400">Pengesahan PPKA</div>
               <div>
                 <label class="text-slate-400">NIPP PPKA Organik:</label>
-                <input type="text" id="ppka-nipp" value="43947" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-white font-mono mt-1">
+                <input type="text" id="ppka-nipp" value="" placeholder="Masukkan NIPP PPKA Organik..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-white font-mono mt-1">
+                <span id="ppka-name-display" class="text-xs text-emerald-400 font-semibold block mt-1"></span>
               </div>
             </div>
 
@@ -326,13 +327,14 @@
               <div>
                 <label class="text-slate-400">Hasil Penilaian:</label>
                 <select id="kegiatan-res" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white mt-1">
-                  <option value="baik" selected>Baik</option>
+                  <option value="" disabled selected>-- Pilih Hasil Penilaian --</option>
+                  <option value="baik">Baik</option>
                   <option value="tidak baik">Tidak Baik</option>
                 </select>
               </div>
               <div>
                 <label class="text-slate-400">Penggantian Komponen:</label>
-                <input type="text" id="kegiatan-comp" value="-" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white mt-1">
+                <input type="text" id="kegiatan-comp" value="" placeholder="Penggantian komponen atau - ..." class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white mt-1">
               </div>
             </div>
           </div>
@@ -715,13 +717,85 @@
         currentItems = data.items || [];
         activeDetail = data.detail || {};
         renderTable();
+
+        // 1. Sinkronisasi Data PPKA & Evaluasi dari Server KAI
+        const ppkaInput = document.getElementById('ppka-nipp');
+        const ppkaNameDisplay = document.getElementById('ppka-name-display');
+        const kegiatanRes = document.getElementById('kegiatan-res');
+        const kegiatanComp = document.getElementById('kegiatan-comp');
+
+        if (activeDetail.ppka && activeDetail.ppka.nipp) {
+          if (ppkaInput) ppkaInput.value = activeDetail.ppka.nipp;
+          if (ppkaNameDisplay) {
+            const role = activeDetail.ppka.position || 'PPKA Organik';
+            const name = activeDetail.ppka.name || '';
+            ppkaNameDisplay.innerText = name ? `✓ ${name} (${role})` : `✓ PPKA NIPP: ${activeDetail.ppka.nipp}`;
+          }
+        } else {
+          if (ppkaInput) ppkaInput.value = '';
+          if (ppkaNameDisplay) ppkaNameDisplay.innerText = '';
+        }
+
+        if (activeDetail.result) {
+          if (kegiatanRes) kegiatanRes.value = String(activeDetail.result).toLowerCase();
+        } else {
+          if (kegiatanRes) kegiatanRes.value = '';
+        }
+
+        if (activeDetail.change_component !== null && activeDetail.change_component !== undefined) {
+          if (kegiatanComp) kegiatanComp.value = activeDetail.change_component;
+        } else {
+          if (kegiatanComp) kegiatanComp.value = '';
+        }
+
+        // 2. Sinkronisasi Personil PNC dari Server (Jika WO sudah ada riwayat pengerjaan)
+        if (activeDetail.pnc && activeDetail.pnc.length > 0) {
+          const serverNipps = activeDetail.pnc.map(p => String(p.nipp));
+          selectedPncNipps = new Set(serverNipps);
+          activeDetail.pnc.forEach(p => {
+            if (!availablePncUsers.some(u => String(u.nipp) === String(p.nipp))) {
+              availablePncUsers.push({
+                nipp: p.nipp,
+                name: p.name || `Petugas ${p.nipp}`,
+                role: 'Teknisi'
+              });
+            }
+          });
+          renderPncList();
+        }
+
+        // 3. Sinkronisasi Jam Pengerjaan dari Server jika ada riwayat
+        if (activeDetail.order_confirmation && activeDetail.order_confirmation.length > 0) {
+          const firstOc = activeDetail.order_confirmation.find(oc => oc.actual_start_date);
+          if (firstOc) {
+            const timePart = (firstOc.actual_start_date || '').split(' ')[1] || '';
+            const hm = timePart.substring(0, 5);
+            if (hm && document.getElementById('work-start-time')) {
+              document.getElementById('work-start-time').value = hm;
+            }
+            if (firstOc.waktu_pekerjaan && document.getElementById('work-duration-min')) {
+              document.getElementById('work-duration-min').value = firstOc.waktu_pekerjaan;
+            }
+          }
+        }
+
         updateWorkTimeSummary();
 
-        // Render foto yang sudah ada di server KAI jika ada
+        // 4. Render Foto Dokumentasi dari Server KAI
         renderServerPhotos(activeDetail.image_kegiatan || []);
 
-        // Pindai folder lokal / drive Z
-        await scanFolderPhotos();
+        // 5. Cek Foto Lokal Hanya Jika Path Folder Diisi oleh Pengguna
+        const folderInput = document.getElementById('photo-folder-input');
+        const folderVal = folderInput ? folderInput.value.trim() : '';
+        if (folderVal) {
+          await scanFolderPhotos();
+        } else {
+          localPhotos = [];
+          const box = document.getElementById('photo-preview-box');
+          if (box) {
+            box.innerHTML = '<div class="text-slate-400 py-3 text-center">Belum ada folder foto lokal yang dipilih. Masukkan path folder di atas lalu klik "Cek Foto".</div>';
+          }
+        }
       } catch (e) {
         tbody.innerHTML = `<tr><td colspan="8" class="py-4 text-center text-red-400">Error: ${e.message}</td></tr>`;
       }
@@ -765,16 +839,18 @@
           <td class="py-2.5 px-4 text-center whitespace-nowrap min-w-[140px]">
             ${it.result_type === 'ryt' ? `
               <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-medium focus:border-orange-500 font-mono">
+                <option value="" ${(!it.current_result || it.current_result === '') ? 'selected' : ''}>--</option>
                 <option value="Ya" ${it.current_result === 'Ya' ? 'selected' : ''}>Ya</option>
                 <option value="-" ${(it.current_result === '-' || it.current_result === 'Tidak') ? 'selected' : ''}>-</option>
               </select>
             ` : (it.result_type === 'rbt' ? `
               <select onchange="currentItems[${idx}].current_result = this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-medium focus:border-orange-500">
+                <option value="" ${(!it.current_result || it.current_result === '') ? 'selected' : ''}>--</option>
                 <option value="Baik" ${it.current_result === 'Baik' ? 'selected' : ''}>Baik</option>
                 <option value="Rusak" ${it.current_result === 'Rusak' ? 'selected' : ''}>Rusak</option>
               </select>
             ` : `
-              <input type="text" value="${it.current_result !== undefined && it.current_result !== null ? it.current_result : (it.reference && it.reference !== '-' ? it.reference : '')}" onchange="currentItems[${idx}].current_result = this.value" class="w-32 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-center text-amber-300 font-mono font-bold focus:border-orange-500">
+              <input type="text" value="${it.current_result !== undefined && it.current_result !== null ? it.current_result : ''}" placeholder="${it.reference && it.reference !== '-' ? it.reference : 'Isi hasil...'}" onchange="currentItems[${idx}].current_result = this.value" class="w-32 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-center text-amber-300 font-mono font-bold focus:border-orange-500">
             `)}
           </td>
         `;
@@ -789,10 +865,18 @@
       }
       currentItems.forEach(it => {
         if (it.result_type === 'ryt') it.current_result = 'Ya';
-        if (it.result_type === 'rbt') it.current_result = 'Baik';
+        else if (it.result_type === 'rbt') it.current_result = 'Baik';
+        else if (it.reference && it.reference !== '-' && (!it.current_result || it.current_result === '')) {
+          it.current_result = it.reference;
+        }
       });
+      const kegRes = document.getElementById('kegiatan-res');
+      if (kegRes && !kegRes.value) kegRes.value = 'baik';
+      const kegComp = document.getElementById('kegiatan-comp');
+      if (kegComp && !kegComp.value) kegComp.value = '-';
+
       renderTable();
-      log('[AUTO-FILL] Seluruh butir pilihan ganda diset normal.');
+      log('[AUTO-FILL] Seluruh butir checklist dan evaluasi diset normal.');
     }
 
     function downloadExcelTemplate() {
@@ -1213,10 +1297,17 @@
       const box = document.getElementById('photo-preview-box');
       if (!box) return;
 
+      if (!folder) {
+        box.innerHTML = '<div class="text-slate-400 py-3 text-center">Belum ada folder foto lokal yang dipilih. Masukkan path folder di atas lalu klik "Cek Foto".</div>';
+        localPhotos = [];
+        return;
+      }
+
       box.innerHTML = '<div class="py-6 text-center text-slate-400 animate-pulse">Memindai berkas foto di folder...</div>';
 
       try {
-        const res = await fetch(`/api/scan-photos?folder=${encodeURIComponent(folder)}&funcloc=CDA10147`);
+        const fl = (activeDetail.funcloc && activeDetail.funcloc.length > 0) ? activeDetail.funcloc[0].id : '';
+        const res = await fetch(`/api/scan-photos?folder=${encodeURIComponent(folder)}&funcloc=${encodeURIComponent(fl)}`);
         const data = await res.json();
         if (data.status === 200) {
           localPhotos = data.photos || [];
@@ -1470,6 +1561,11 @@
       }
       const folderInput = document.getElementById('photo-folder-input');
       const folder = (folderInput ? folderInput.value : '').trim();
+      if (!folder) {
+        alert('Silakan masukkan path folder foto terlebih dahulu.');
+        return;
+      }
+      const fl = (activeDetail.funcloc && activeDetail.funcloc.length > 0) ? activeDetail.funcloc[0].id : '';
       log(`Mengirim foto dari: ${folder} ...`);
       try {
         const res = await fetch('/api/upload-photos', {
@@ -1478,7 +1574,7 @@
           body: JSON.stringify({
             hid: activeHid,
             folder: folder,
-            funcloc: 'CDA10147',
+            funcloc: fl,
             progress: [0, 50, 100]
           })
         });
