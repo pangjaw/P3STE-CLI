@@ -48,9 +48,22 @@ class P3SteHandler(BaseHTTPRequestHandler):
             page = int(qs.get('page', [1])[0])
             status = qs.get('status', [None])[0]
             date_filter = qs.get('date', [None])[0]
+            type_filter = qs.get('type', [None])[0]
             status_int = int(status) if status and status.isdigit() else None
             try:
                 res = client.get_daftar_perawatan(page=page, status=status_int, tanggal_program=date_filter, limit=15)
+                # Filter jenis kegiatan: Pemeriksaan / Perawatan jika dipilih
+                if type_filter and type_filter in ['pemeriksaan', 'perawatan'] and 'content' in res and 'data' in res['content']:
+                    raw_items = res['content']['data']
+                    filtered = []
+                    for it in raw_items:
+                        title_upper = (it.get('title') or '').upper()
+                        t_id = it.get('type_id')
+                        if type_filter == 'pemeriksaan' and ('PEMERIKSAAN' in title_upper or t_id == 1):
+                            filtered.append(it)
+                        elif type_filter == 'perawatan' and ('PERAWATAN' in title_upper or t_id == 2):
+                            filtered.append(it)
+                    res['content']['data'] = filtered
                 self.send_json(res)
             except Exception as e:
                 self.send_json({'status': 500, 'message': str(e)}, status=500)

@@ -61,6 +61,13 @@
           <button id="pill-status-new" onclick="setStatusFilter('1')" class="status-pill py-1.5 rounded-lg text-slate-400 hover:text-white transition">BARU</button>
         </div>
 
+        <!-- Filter Jenis Kegiatan (Pemeriksaan / Perawatan) -->
+        <div class="grid grid-cols-3 gap-1 p-1 bg-slate-900/90 border border-slate-700/60 rounded-xl text-[10px] font-semibold text-center">
+          <button id="pill-type-all" onclick="setTypeFilter('all')" class="type-pill py-1 rounded-lg bg-blue-600 text-white transition">SEMUA JENIS</button>
+          <button id="pill-type-pemeriksaan" onclick="setTypeFilter('pemeriksaan')" class="type-pill py-1 rounded-lg text-slate-400 hover:text-white transition">PEMERIKSAAN</button>
+          <button id="pill-type-perawatan" onclick="setTypeFilter('perawatan')" class="type-pill py-1 rounded-lg text-slate-400 hover:text-white transition">PERAWATAN</button>
+        </div>
+
         <div class="flex gap-2 text-xs">
           <input type="text" id="filter-date" placeholder="Filter Tanggal (e.g. 2026-10-20 atau kosongkan)" value="" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white placeholder-slate-500">
           <button onclick="loadWOs()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold transition">Filter</button>
@@ -385,6 +392,7 @@
     }
 
     let currentStatusFilter = 'all';
+    let currentTypeFilter = 'all'; // 'all', 'pemeriksaan', 'perawatan'
     let currentPage = 1;
     let totalPages = 1;
 
@@ -400,6 +408,26 @@
       if (activePill) {
         activePill.classList.remove('text-slate-400');
         activePill.classList.add('bg-orange-600', 'text-white');
+      }
+      loadWOs();
+    }
+
+    function setTypeFilter(typeVal) {
+      currentTypeFilter = typeVal;
+      currentPage = 1;
+      document.querySelectorAll('.type-pill').forEach(p => {
+        p.classList.remove('bg-blue-600', 'text-white');
+        p.classList.add('text-slate-400');
+      });
+      const pillMap = {
+        'all': 'pill-type-all',
+        'pemeriksaan': 'pill-type-pemeriksaan',
+        'perawatan': 'pill-type-perawatan'
+      };
+      const activePill = document.getElementById(pillMap[typeVal]);
+      if (activePill) {
+        activePill.classList.remove('text-slate-400');
+        activePill.classList.add('bg-blue-600', 'text-white');
       }
       loadWOs();
     }
@@ -426,6 +454,9 @@
       let url = `/api/wos?page=${currentPage}&limit=15`;
       if (currentStatusFilter !== 'all') {
         url += `&status=${currentStatusFilter}`;
+      }
+      if (currentTypeFilter !== 'all') {
+        url += `&type=${currentTypeFilter}`;
       }
       if (dateVal) {
         url += `&date=${encodeURIComponent(dateVal)}`;
@@ -457,6 +488,13 @@
           else if (rawStatus === 'done' || rawStatus === 'selesai') statusBadgeClass = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
           else if (rawStatus === 'wait kares' || rawStatus === 'wait_kares') statusBadgeClass = 'bg-blue-500/20 text-blue-300 border border-blue-500/40';
 
+          const titleUpper = (w.title || '').toUpperCase();
+          const isPemeriksaan = titleUpper.includes('PEMERIKSAAN') || w.type_id === 1;
+          const isPerawatan = titleUpper.includes('PERAWATAN') || w.type_id === 2;
+          const typeBadge = isPemeriksaan 
+            ? '<span class="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40">PEMERIKSAAN</span>'
+            : (isPerawatan ? '<span class="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-purple-950/80 text-purple-300 border border-purple-500/40">PERAWATAN</span>' : '');
+
           const div = document.createElement('div');
           div.className = `p-2.5 rounded-xl border cursor-pointer transition ${isAct ? 'bg-orange-950/40 border-orange-500/60 shadow-sm' : 'bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40'}`;
           div.onclick = () => {
@@ -472,8 +510,11 @@
               <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${statusBadgeClass}">${rawStatus.toUpperCase()}</span>
             </div>
             <div class="text-[11px] text-slate-300 truncate mt-0.5">${w.title}</div>
-            <div class="text-[10px] text-slate-500 flex justify-between mt-1">
-              <span>Header ID: ${hid}</span>
+            <div class="text-[10px] text-slate-500 flex items-center justify-between mt-1">
+              <div class="flex items-center gap-1.5">
+                ${typeBadge}
+                <span>Header ID: ${hid}</span>
+              </div>
               <span>📅 ${w.tanggal_program || '-'}</span>
             </div>
           `;
