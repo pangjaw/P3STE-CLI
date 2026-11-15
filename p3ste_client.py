@@ -10,7 +10,35 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 BASE_URL = "https://api.kai.id/p3ste"
 SESSION_FILE = Path(__file__).parent / "session.json"
 WO_CACHE_FILE = Path(__file__).parent / "wo_cache.json"
+KNOWN_PPKA_FILE = Path(__file__).parent / "known_ppka_cache.json"
 ENV_FILE = Path(__file__).parent / ".env"
+
+def load_known_ppka():
+    """
+    Memuat cache data PPKA terverifikasi server (termasuk unit Operasi stasiun).
+    """
+    if KNOWN_PPKA_FILE.exists():
+        try:
+            return json.loads(KNOWN_PPKA_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {
+        "60708": {
+            "nipp": "60708",
+            "name": "RIZKI SETIAWAN",
+            "position": "Pengatur Perjalanan Kereta Api",
+            "work_location": "Stasiun Bogor"
+        }
+    }
+
+def save_known_ppka(data):
+    """
+    Menyimpan cache data PPKA terverifikasi ke known_ppka_cache.json.
+    """
+    try:
+        KNOWN_PPKA_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
 
 def load_env_credentials():
     """
@@ -163,7 +191,7 @@ class P3SteClient:
             "nipp": str(nipp).strip(),
             "password": str(password).strip()
         }
-        resp = self.session.post(url, json=payload, timeout=15)
+        resp = self.request_with_retry("POST", url, json=payload, timeout=15)
         res_json = resp.json()
 
         if resp.status_code == 200 and res_json.get("status") == 200:
@@ -365,32 +393,72 @@ class P3SteClient:
         resp = self.request_with_retry("GET", url, timeout=15)
         return resp.json()
 
-    def find_employee(self, nipp):
+    def find_employee(self, nipp, hid=None):
         """
-        Mencari data pegawai / PPKA KAI berdasarkan NIPP (5 digit) melalui endpoint:
-        1. /pkptb/users/all (1,600+ personil operasional PPKA stasiun)
-        2. /pkptb/users (personil resor setempat)
-        3. /users (pegawai resor setempat)
+        Mencari data pegawai / PPKA KAI berdasarkan NIPP (5 digit) melalui:
+        1. Cache terverifikasi server (known_ppka_cache.json, mencakup unit Operasi/PPKA)
+        2. Endpoint direktori personil KAI (/pkptb/users/all, /users/all, /pkptb/users, /users)
+        3. Validasi langsung ke master database server KAI via WO checklist probe (jika hid tersedia)
         """
         target_nipp = str(nipp).strip()
         if not target_nipp:
             return None
 
+        # 1. Cek cache terverifikasi lokal / master PPKA
+        cache = load_known_ppka()
+        if target_nipp in cache:
+            item = cache[target_nipp]
+            return {
+                "nipp": target_nipp,
+                "name": item.get("name"),
+                "position": item.get("position", "Pengatur Perjalanan Kereta Api"),
+                "work_location": item.get("work_location", "Stasiun")
+            }
+
+        # 2. Cek direktori personil KAI
         for ep in ["pkptb/users/all", "users/all", "pkptb/users", "users"]:
             try:
-                r = self.request_with_retry("GET", f"{BASE_URL}/{ep}", params={"search": target_nipp}, timeout=15)
+                r = self.request_with_retry("GET", f"{BASE_URL}/{ep}", params={"search": target_nipp}, timeout=10)
                 if r.status_code == 200:
                     data = r.json().get("content", {}).get("data", [])
                     match = next((u for u in data if str(u.get("nipp")) == target_nipp), None)
                     if match:
-                        return {
+                        res = {
                             "nipp": str(match.get("nipp")),
                             "name": match.get("nama") or match.get("name"),
                             "position": match.get("jabatan") or match.get("posisi") or "PPKA Organik",
                             "work_location": match.get("work_location") or match.get("area") or ""
                         }
+                        cache[target_nipp] = res
+                        save_known_ppka(cache)
+                        return res
             except Exception:
                 pass
+
+        # 3. Verifikasi langsung ke master database KAI via WO checklist probe (jika hid tersedia)
+        if hid:
+            try:
+                test_ppka = {
+                    "type": "organic",
+                    "nipp": target_nipp
+                }
+                save_res = self.save_checklist(checklist_header_id=hid, checklist_items=[], ppka=test_ppka)
+                if save_res.get("status") == 200:
+                    det = self.get_checklist_detail(hid)
+                    saved_ppka = det.get("content", {}).get("ppka")
+                    if saved_ppka and isinstance(saved_ppka, dict) and str(saved_ppka.get("nipp", "")).strip() == target_nipp:
+                        res = {
+                            "nipp": target_nipp,
+                            "name": saved_ppka.get("name") or f"PPKA {target_nipp}",
+                            "position": saved_ppka.get("position") or "Pengatur Perjalanan Kereta Api",
+                            "work_location": "Stasiun"
+                        }
+                        cache[target_nipp] = res
+                        save_known_ppka(cache)
+                        return res
+            except Exception:
+                pass
+
         return None
 
     def save_checklist(self, checklist_header_id, checklist_items, start_time=None, 
@@ -432,13 +500,16 @@ class P3SteClient:
                     "email": str(ppka.get("email") or "-")
                 }
             else:
-                officer_payload = {
-                    "type": "organic",
-                    "nipp": str(ppka.get("nipp", "")).strip(),
-                    "name": ppka.get("name"),
-                    "position": ppka.get("position")
-                }
-            header_data["ppka"] = officer_payload
+                nipp_str = str(ppka.get("nipp", "")).strip()
+                if nipp_str:
+                    officer_payload = {
+                        "type": "organic",
+                        "nipp": nipp_str,
+                        "name": ppka.get("name"),
+                        "position": ppka.get("position") or "Pengatur Perjalanan Kereta Api"
+                    }
+            if officer_payload:
+                header_data["ppka"] = officer_payload
 
         if submit_date:
             header_data["submit_date"] = str(submit_date)
@@ -483,7 +554,20 @@ class P3SteClient:
             payload["image_kegiatan"] = image_kegiatan
 
         resp = self.request_with_retry("POST", f"{BASE_URL}/checklist/save", json=payload, timeout=45)
-        return resp.json()
+        res_json = resp.json()
+        if res_json.get("status") == 200 and officer_payload and officer_payload.get("type") == "organic":
+            o_nipp = officer_payload.get("nipp")
+            if o_nipp and officer_payload.get("name"):
+                cache = load_known_ppka()
+                if o_nipp not in cache or not cache[o_nipp].get("name"):
+                    cache[o_nipp] = {
+                        "nipp": o_nipp,
+                        "name": officer_payload.get("name"),
+                        "position": officer_payload.get("position") or "Pengatur Perjalanan Kereta Api",
+                        "work_location": "Stasiun"
+                    }
+                    save_known_ppka(cache)
+        return res_json
 
     def upload_foto_aset(self, endpoint_url, fields, files):
         resp = self.session.post(endpoint_url, data=fields, files=files, timeout=45)

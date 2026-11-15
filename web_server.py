@@ -171,14 +171,13 @@ class P3SteHandler(BaseHTTPRequestHandler):
         # 2. API List WOs
         elif path == '/api/wos':
             page = int(qs.get('page', [1])[0])
+            limit = min(25, max(1, int(qs.get('limit', [25])[0])))
             status = qs.get('status', [None])[0]
             date_filter = qs.get('date', [None])[0]
             type_filter = qs.get('type', [None])[0]
             status_int = int(status) if status and status.isdigit() else None
             try:
-                # Fetch a larger batch when type filter is active so we have enough items after filtering
-                fetch_limit = 30 if type_filter in ['pemeriksaan', 'perawatan'] else 15
-                res = client.get_daftar_perawatan(page=page, status=status_int, tanggal_program=date_filter, limit=fetch_limit)
+                res = client.get_daftar_perawatan(page=page, status=status_int, tanggal_program=date_filter, limit=limit)
                 # Filter jenis kegiatan: Pemeriksaan / Perawatan jika dipilih
                 if type_filter and type_filter in ['pemeriksaan', 'perawatan'] and 'content' in res and 'data' in res['content']:
                     raw_items = res['content']['data']
@@ -190,7 +189,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
                             filtered.append(it)
                         elif type_filter == 'perawatan' and ('PERAWATAN' in title_upper or t_id == 2):
                             filtered.append(it)
-                    res['content']['data'] = filtered[:15]
+                    res['content']['data'] = filtered
                 self.send_json(res)
             except Exception as e:
                 self.send_json({'status': 500, 'message': str(e)}, status=500)
@@ -204,7 +203,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
             try:
                 det = client.get_checklist_detail(hid)
                 cont = client.get_content_checklist(hid)
-                flat = checklist_form.flatten_checklist_items(cont.get('content', []))
+                flat = checklist_form.flatten_checklist_items(cont.get('content', []), funcloc_list=cont.get('funcloc') or [])
                 self.send_json({
                     'status': 200,
                     'detail': det.get('content', {}),
@@ -236,7 +235,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 return
             try:
                 cont = client.get_content_checklist(hid)
-                flat = checklist_form.flatten_checklist_items(cont.get('content', []))
+                flat = checklist_form.flatten_checklist_items(cont.get('content', []), funcloc_list=cont.get('funcloc') or [])
                 out_path = Path(f"WO_{hid}_form_checklist.xlsx").resolve()
                 checklist_form.export_to_excel(hid, title, flat, str(out_path))
                 
@@ -378,11 +377,12 @@ class P3SteHandler(BaseHTTPRequestHandler):
         # 8b. API Confirm PPKA NIPP
         elif path == '/api/ppka/confirm':
             nipp = qs.get('nipp', [''])[0].strip()
+            hid = qs.get('hid', [None])[0]
             if not nipp:
                 self.send_json({'status': 400, 'message': 'NIPP wajib diisi'}, status=400)
                 return
             try:
-                emp = client.find_employee(nipp)
+                emp = client.find_employee(nipp, hid=hid)
                 if emp:
                     self.send_json({
                         'status': 200,
@@ -599,51 +599,6 @@ class P3SteHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_json({'status': 500, 'message': f'Gagal membaca Excel: {str(e)}'}, status=500)
 
-        # 4. API Upload Photos
-        elif path == '/api/upload-photos':
-            hid = data.get('hid')
-            images_payload = data.get('images', [])
-
-            # Fallback jika images tidak dikirim langsung: cari di folder
-            if not images_payload:
-                folder = data.get('folder')
-                fl = data.get('funcloc')
-                progress_list = data.get('progress', [0, 50, 100])
-                from cli import match_photos_for_asset
-                matched = match_photos_for_asset(fl, '', folder)
-                
-                images_payload = []
-                for prog in progress_list:
-                    k = f"{prog}%"
-                    fpath = matched.get(k)
-                    if fpath and fpath.exists():
-                        with open(fpath, 'rb') as bf:
-                            b64 = base64.b64encode(bf.read()).decode('utf-8')
-                        images_payload.append({
-                            'image': b64,
-                            'progress': prog,
-                            'funcloc': fl
-                        })
-
-            if not images_payload:
-                self.send_json({'status': 400, 'message': 'Tidak ada foto yang dipilih atau ditemukan untuk diunggah.'}, status=400)
-                return
-
-            try:
-                user_nipp = str(client.user_data.get('nipp') or '72347') if client.user_data else '72347'
-                res = client.save_checklist(
-                    checklist_header_id=hid,
-                    checklist_items=[],
-                    image_kegiatan=images_payload,
-                    pnc=[user_nipp]
-                )
-                self.send_json({
-                    'status': res.get('status'),
-                    'message': res.get('message'),
-                    'uploaded_count': len(images_payload)
-                })
-            except Exception as e:
-                self.send_json({'status': 500, 'message': str(e)}, status=500)
         else:
             self.send_json({'status': 404, 'message': 'Not Found'}, status=404)
 

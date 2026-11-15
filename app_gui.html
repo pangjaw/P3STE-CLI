@@ -95,16 +95,21 @@
 
         <div class="flex gap-2 text-xs">
           <input type="text" id="filter-date" placeholder="Filter Tanggal (e.g. 2026-10-20 atau kosongkan)" value="" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white placeholder-slate-500">
-          <button onclick="loadWOs()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold transition">Filter</button>
+          <button onclick="currentPage=1; loadWOs(true)" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold transition">Filter</button>
           <button onclick="clearDateFilter()" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg" title="Tampilkan Semua Tanggal">All</button>
         </div>
 
         <!-- Pagination Controls -->
-        <div class="flex items-center justify-between text-[11px] text-slate-400 px-1 pt-1 border-t border-slate-700/60">
-          <span id="page-indicator">Halaman 1 / 1</span>
-          <div class="flex gap-1">
-            <button onclick="changePage(-1)" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded text-slate-200">Prev</button>
-            <button onclick="changePage(1)" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded text-slate-200">Next</button>
+        <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-slate-400 px-1 pt-1 border-t border-slate-700/60">
+          <div class="flex items-center gap-2 truncate">
+            <span id="page-indicator">Halaman 1 / 1</span>
+            <span id="wo-cache-status" class="text-[10px] text-emerald-400/90 font-mono"></span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="btn-wo-prev" onclick="changePage(-1)" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded text-slate-200 transition">Prev</button>
+            <input id="wo-page-jump" type="number" min="1" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();jumpToPage();}" class="w-12 px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded text-center text-white text-[11px] font-mono focus:outline-none focus:border-blue-500" title="Masukkan nomor halaman">
+            <button id="btn-wo-go" onclick="jumpToPage()" class="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 rounded text-white font-semibold transition" title="Loncat ke halaman">Go</button>
+            <button id="btn-wo-next" onclick="changePage(1)" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded text-slate-200 transition">Next</button>
           </div>
         </div>
 
@@ -330,10 +335,7 @@
             <div class="text-xs text-slate-400" id="photo-upload-summary">
               Siap diunggah: 0 foto lokal baru
             </div>
-            <button onclick="executeUploadPhotos()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow flex items-center gap-2 transition">
-              <span>🚀</span> Kirim Foto ke Server KAI Sekarang
-            </button>
-          </div>
+                      </div>
         </div>
 
         <!-- Tab 3: Evaluasi & PPKA -->
@@ -768,6 +770,7 @@
 
           renderAccountDropdown();
           renderAccountsTable();
+          renderPNCWidget();
         }
       } catch (e) {
         console.error('Gagal memuat daftar akun:', e);
@@ -828,6 +831,7 @@
         const d = await res.json();
         if (d.status === 200) {
           log(`[🏆] BERHASIL! Sesi aktif beralih ke: ${d.user?.nama || targetNipp} (NIPP: ${targetNipp}). created_by resmi tercatat atas nama akun ini.`);
+          saveSelectedPNC([String(targetNipp)]);
           document.getElementById('account-dropdown-menu')?.classList.add('hidden');
           closeAccountsModal();
           await loadAccountsList();
@@ -1048,121 +1052,321 @@
       loadWOs();
     }
 
+    function goToPage(targetPage) {
+      const num = parseInt(targetPage, 10);
+      if (Number.isNaN(num)) return;
+      const clamped = Math.min(totalPages, Math.max(1, num));
+      currentPage = clamped;
+      loadWOs();
+    }
+
     function changePage(delta) {
-      const next = currentPage + delta;
+      const next = Number(currentPage) + Number(delta);
       if (next >= 1 && next <= totalPages) {
-        currentPage = next;
-        loadWOs();
+        goToPage(next);
       }
     }
 
-    let currentAbortController = null;
+    function jumpToPage() {
+      const inp = document.getElementById('wo-page-jump');
+      if (!inp) return;
+      goToPage(inp.value);
+    }
 
-    async function loadWOs() {
-      if (currentAbortController) {
-        currentAbortController.abort();
+    const WO_PAGE_SIZE = 25;
+    const WO_CACHE_PREFIX = 'p3ste_wo_pages_v1_';
+    const WO_CACHE_TTL_MS = 3 * 60 * 1000;
+    const WO_PREFETCH_MAX_PAGES = 15;
+    let currentAbortController = null;
+    let prefetchAbortController = null;
+    let woLoadGeneration = 0;
+
+    function getWOCacheKey(status, type, dateVal) {
+      const nipp = loggedInUserNipp || 'default';
+      return `${WO_CACHE_PREFIX}${nipp}_${status}_${type}_${dateVal || ''}`;
+    }
+
+    function readWOCache(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
       }
+    }
+
+    function writeWOCache(key, payload) {
+      const serialized = JSON.stringify(payload);
+      try {
+        localStorage.setItem(key, serialized);
+      } catch (e) {
+        // Evict oldest WO cache entries if localStorage quota is full
+        try {
+          const woKeys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(WO_CACHE_PREFIX) && k !== key) {
+              const entry = readWOCache(k);
+              woKeys.push({ key: k, ts: entry?.updatedAt || 0 });
+            }
+          }
+          woKeys.sort((a, b) => a.ts - b.ts);
+          for (const item of woKeys) {
+            localStorage.removeItem(item.key);
+            try {
+              localStorage.setItem(key, serialized);
+              return;
+            } catch (_) {}
+          }
+        } catch (_) {}
+      }
+    }
+
+    function clearWOCacheForAccount() {
+      try {
+        const prefix = `${WO_CACHE_PREFIX}${loggedInUserNipp || 'default'}_`;
+        const toDelete = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(prefix)) toDelete.push(k);
+        }
+        toDelete.forEach(k => localStorage.removeItem(k));
+      } catch (e) {}
+    }
+
+    function compactWOItem(w) {
+      return {
+        checklist_header_id: w.checklist_header_id,
+        id: w.id,
+        checklist: w.checklist,
+        title: w.title,
+        status_checklist: w.status_checklist,
+        type_id: w.type_id,
+        tanggal_program: w.tanggal_program
+      };
+    }
+
+    function updatePaginationButtons() {
+      const prevBtn = document.getElementById('btn-wo-prev');
+      const nextBtn = document.getElementById('btn-wo-next');
+      if (prevBtn) {
+        const dis = currentPage <= 1;
+        prevBtn.disabled = dis;
+        prevBtn.classList.toggle('opacity-40', dis);
+        prevBtn.classList.toggle('cursor-not-allowed', dis);
+      }
+      if (nextBtn) {
+        const dis = currentPage >= totalPages;
+        nextBtn.disabled = dis;
+        nextBtn.classList.toggle('opacity-40', dis);
+        nextBtn.classList.toggle('cursor-not-allowed', dis);
+      }
+    }
+
+    function setWOCacheStatus(text) {
+      const el = document.getElementById('wo-cache-status');
+      if (el) el.innerText = text || '';
+    }
+
+    function renderWOListData(items, totalItems, pageNum, perPage, typeLabel) {
+      const listContainer = document.getElementById('wo-list');
+      totalPages = Math.max(1, Math.ceil((Number(totalItems) || items.length) / (Number(perPage) || WO_PAGE_SIZE)));
+      currentPage = Number(pageNum) || 1;
+
+      document.getElementById('wo-count').innerText = `${currentTypeFilter === 'all' ? totalItems : items.length} WO`;
+      document.getElementById('page-indicator').innerText = `Halaman ${currentPage} / ${totalPages}`;
+      const jumpInput = document.getElementById('wo-page-jump');
+      if (jumpInput) {
+        jumpInput.max = String(totalPages);
+        jumpInput.value = String(currentPage);
+      }
+      updatePaginationButtons();
+
+      listContainer.innerHTML = '';
+      if (items.length === 0) {
+        listContainer.innerHTML = `<div class="p-4 text-slate-500 text-center">Tidak ada ${typeLabel} dengan kriteria ini.</div>`;
+        return;
+      }
+
+      items.forEach(w => {
+        const hid = w.checklist_header_id || w.id;
+        const isAct = activeHid && String(hid) === String(activeHid);
+        const rawStatus = (w.status_checklist || 'new').toLowerCase();
+
+        let statusBadgeClass = 'bg-slate-800 text-slate-300';
+        if (rawStatus === 'process') statusBadgeClass = 'bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        else if (rawStatus === 'done' || rawStatus === 'selesai') statusBadgeClass = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        else if (rawStatus === 'wait kares' || rawStatus === 'wait_kares') statusBadgeClass = 'bg-blue-500/20 text-blue-300 border border-blue-500/40';
+
+        const titleUpper = (w.title || '').toUpperCase();
+        const isPemeriksaan = titleUpper.includes('PEMERIKSAAN') || w.type_id === 1;
+        const isPerawatan = titleUpper.includes('PERAWATAN') || w.type_id === 2;
+        const typeBadge = isPemeriksaan
+          ? '<span class="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40">PEMERIKSAAN</span>'
+          : (isPerawatan ? '<span class="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-purple-950/80 text-purple-300 border border-purple-500/40">PERAWATAN</span>' : '');
+
+        const div = document.createElement('div');
+        div.className = `p-2.5 rounded-xl border cursor-pointer transition ${isAct ? 'bg-orange-950/40 border-orange-500/60 shadow-sm' : 'bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40'}`;
+        div.onclick = () => {
+          document.querySelectorAll('#wo-list > div').forEach(el => {
+            el.className = 'p-2.5 rounded-xl border cursor-pointer transition bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40';
+          });
+          div.className = 'p-2.5 rounded-xl border cursor-pointer transition bg-orange-950/40 border-orange-500/60 shadow-sm';
+          selectWO(hid, w.title, w.checklist, rawStatus, w.tanggal_program);
+        };
+        div.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-xs">${w.checklist || 'WO #' + hid}</span>
+            <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${statusBadgeClass}">${rawStatus.toUpperCase()}</span>
+          </div>
+          <div class="text-[11px] text-slate-300 truncate mt-0.5">${w.title}</div>
+          <div class="text-[10px] text-slate-500 flex items-center justify-between mt-1">
+            <div class="flex items-center gap-1.5">
+              ${typeBadge}
+              <span>Header ID: ${hid}</span>
+            </div>
+            <span>?? ${w.tanggal_program || '-'}</span>
+          </div>
+        `;
+        listContainer.appendChild(div);
+      });
+    }
+
+    async function fetchWOPageFromServer(pageNum, statusVal, typeVal, dateVal, signal) {
+      let url = `/api/wos?page=${pageNum}&limit=${WO_PAGE_SIZE}`;
+      if (statusVal !== 'all') url += `&status=${statusVal}`;
+      if (typeVal !== 'all') url += `&type=${typeVal}`;
+      if (dateVal) url += `&date=${encodeURIComponent(dateVal)}`;
+
+      const res = await fetch(url, { signal });
+      if (!res.ok) {
+        throw new Error(`Server API HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const rawItems = data.content?.data || [];
+
+      const items = rawItems.filter(w => {
+        if (typeVal === 'all') return true;
+        const titleUpper = (w.title || '').toUpperCase();
+        const isPemeriksaan = titleUpper.includes('PEMERIKSAAN') || w.type_id === 1;
+        const isPerawatan = titleUpper.includes('PERAWATAN') || w.type_id === 2;
+        if (typeVal === 'pemeriksaan') return isPemeriksaan;
+        if (typeVal === 'perawatan') return isPerawatan;
+        return true;
+      }).map(compactWOItem);
+
+      const totalItems = Number(data.content?.total) || rawItems.length;
+      const perPage = Number(data.content?.limit) || WO_PAGE_SIZE;
+      const resolvedPage = parseInt(data.content?.page, 10) || Number(pageNum) || 1;
+
+      const cacheKey = getWOCacheKey(statusVal, typeVal, dateVal);
+      const existing = readWOCache(cacheKey) || { total: totalItems, perPage: perPage, updatedAt: Date.now(), pages: {} };
+      existing.total = totalItems;
+      existing.perPage = perPage;
+      existing.updatedAt = Date.now();
+      existing.pages = existing.pages || {};
+      existing.pages[String(resolvedPage)] = { ts: Date.now(), items: items };
+      writeWOCache(cacheKey, existing);
+
+      return { items, totalItems, perPage, page: resolvedPage };
+    }
+
+    async function prefetchRemainingWOPages(cacheKey, startPage, totalPagesCount, statusVal, typeVal, dateVal, genId) {
+      if (totalPagesCount <= 1) {
+        setWOCacheStatus('? Cache siap');
+        return;
+      }
+      if (prefetchAbortController) {
+        prefetchAbortController.abort();
+      }
+      prefetchAbortController = new AbortController();
+      const signal = prefetchAbortController.signal;
+
+      const maxTarget = Math.min(totalPagesCount, Math.max(WO_PREFETCH_MAX_PAGES, startPage + 3));
+      const now = Date.now();
+
+      for (let p = 1; p <= maxTarget; p++) {
+        if (genId !== woLoadGeneration || signal.aborted) return;
+        const cache = readWOCache(cacheKey);
+        const entry = cache?.pages?.[String(p)];
+        if (entry && (now - entry.ts < WO_CACHE_TTL_MS)) {
+          continue;
+        }
+        const cachedCount = Object.keys(cache?.pages || {}).length;
+        setWOCacheStatus(`? Cache ${cachedCount}/${maxTarget}...`);
+        try {
+          await fetchWOPageFromServer(p, statusVal, typeVal, dateVal, signal);
+        } catch (e) {
+          if (e.name === 'AbortError' || genId !== woLoadGeneration) return;
+          break;
+        }
+      }
+
+      if (genId === woLoadGeneration && !signal.aborted) {
+        const finalCount = Object.keys(readWOCache(cacheKey)?.pages || {}).length;
+        setWOCacheStatus(`? ${finalCount} hal cached`);
+      }
+    }
+
+    async function loadWOs(forceRefresh = false) {
+      woLoadGeneration++;
+      const genId = woLoadGeneration;
+
+      if (currentAbortController) currentAbortController.abort();
+      if (prefetchAbortController) prefetchAbortController.abort();
       currentAbortController = new AbortController();
       const signal = currentAbortController.signal;
 
+      const statusVal = currentStatusFilter;
+      const typeVal = currentTypeFilter;
       const dateVal = document.getElementById('filter-date').value.trim();
+      const targetPage = Number(currentPage) || 1;
       const listContainer = document.getElementById('wo-list');
-      const typeLabel = currentTypeFilter === 'all' ? 'Work Order' : (currentTypeFilter === 'perawatan' ? 'Perawatan' : 'Pemeriksaan');
+      const typeLabel = typeVal === 'all' ? 'Work Order' : (typeVal === 'perawatan' ? 'Perawatan' : 'Pemeriksaan');
+
+      const cacheKey = getWOCacheKey(statusVal, typeVal, dateVal);
+      const cache = forceRefresh ? null : readWOCache(cacheKey);
+      const cachedPage = cache?.pages?.[String(targetPage)];
+
+      if (cachedPage) {
+        const totalCached = Number(cache.total) || cachedPage.items.length;
+        const perPageCached = Number(cache.perPage) || WO_PAGE_SIZE;
+        renderWOListData(cachedPage.items, totalCached, targetPage, perPageCached, typeLabel);
+        const isStale = (Date.now() - (cachedPage.ts || 0)) > WO_CACHE_TTL_MS;
+        const totalPagesKnown = Math.max(1, Math.ceil(totalCached / perPageCached));
+
+        if (isStale) {
+          setWOCacheStatus('? Sinkronisasi...');
+          try {
+            const fresh = await fetchWOPageFromServer(targetPage, statusVal, typeVal, dateVal, signal);
+            if (genId !== woLoadGeneration) return;
+            renderWOListData(fresh.items, fresh.totalItems, fresh.page, fresh.perPage, typeLabel);
+            prefetchRemainingWOPages(cacheKey, fresh.page, Math.max(1, Math.ceil(fresh.totalItems / fresh.perPage)), statusVal, typeVal, dateVal, genId);
+          } catch (e) {
+            if (e.name === 'AbortError') return;
+            setWOCacheStatus('? Cache');
+          }
+        } else {
+          prefetchRemainingWOPages(cacheKey, targetPage, totalPagesKnown, statusVal, typeVal, dateVal, genId);
+        }
+        return;
+      }
+
+      setWOCacheStatus('');
       listContainer.innerHTML = `<div class="p-6 text-slate-400 text-center flex flex-col items-center gap-2"><div class="w-5 h-5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin"></div><span class="text-xs">Memuat daftar ${typeLabel}...</span></div>`;
 
-      let url = `/api/wos?page=${currentPage}&limit=15`;
-      if (currentStatusFilter !== 'all') {
-        url += `&status=${currentStatusFilter}`;
-      }
-      if (currentTypeFilter !== 'all') {
-        url += `&type=${currentTypeFilter}`;
-      }
-      if (dateVal) {
-        url += `&date=${encodeURIComponent(dateVal)}`;
-      }
-
       try {
-        const res = await fetch(url, { signal });
-        if (!res.ok) {
-          throw new Error(`Server API HTTP ${res.status}`);
-        }
-        const data = await res.json();
-        const rawItems = data.content?.data || [];
-        
-        // Client-side safeguard to ensure strictly matching type
-        const items = rawItems.filter(w => {
-          if (currentTypeFilter === 'all') return true;
-          const titleUpper = (w.title || '').toUpperCase();
-          const isPemeriksaan = titleUpper.includes('PEMERIKSAAN') || w.type_id === 1;
-          const isPerawatan = titleUpper.includes('PERAWATAN') || w.type_id === 2;
-          if (currentTypeFilter === 'pemeriksaan') return isPemeriksaan;
-          if (currentTypeFilter === 'perawatan') return isPerawatan;
-          return true;
-        });
-
-        const totalItems = data.content?.total || rawItems.length;
-        const perPage = data.content?.limit || 15;
-        totalPages = Math.max(1, Math.ceil(totalItems / perPage));
-        currentPage = data.content?.page || currentPage || 1;
-
-        document.getElementById('wo-count').innerText = `${currentTypeFilter === 'all' ? totalItems : items.length} WO`;
-        document.getElementById('page-indicator').innerText = `Halaman ${currentPage} / ${totalPages}`;
-        
-        listContainer.innerHTML = '';
-        if (items.length === 0) {
-          listContainer.innerHTML = `<div class="p-4 text-slate-500 text-center">Tidak ada ${typeLabel} dengan kriteria ini.</div>`;
-          return;
-        }
-
-        items.forEach(w => {
-          const hid = w.checklist_header_id || w.id;
-          const isAct = activeHid && String(hid) === String(activeHid);
-          const rawStatus = (w.status_checklist || 'new').toLowerCase();
-          
-          let statusBadgeClass = 'bg-slate-800 text-slate-300';
-          if (rawStatus === 'process') statusBadgeClass = 'bg-amber-500/20 text-amber-300 border border-amber-500/40';
-          else if (rawStatus === 'done' || rawStatus === 'selesai') statusBadgeClass = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-          else if (rawStatus === 'wait kares' || rawStatus === 'wait_kares') statusBadgeClass = 'bg-blue-500/20 text-blue-300 border border-blue-500/40';
-
-          const titleUpper = (w.title || '').toUpperCase();
-          const isPemeriksaan = titleUpper.includes('PEMERIKSAAN') || w.type_id === 1;
-          const isPerawatan = titleUpper.includes('PERAWATAN') || w.type_id === 2;
-          const typeBadge = isPemeriksaan 
-            ? '<span class="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40">PEMERIKSAAN</span>'
-            : (isPerawatan ? '<span class="text-[9px] px-1.5 py-0.5 rounded font-semibold bg-purple-950/80 text-purple-300 border border-purple-500/40">PERAWATAN</span>' : '');
-
-          const div = document.createElement('div');
-          div.className = `p-2.5 rounded-xl border cursor-pointer transition ${isAct ? 'bg-orange-950/40 border-orange-500/60 shadow-sm' : 'bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40'}`;
-          div.onclick = () => {
-            document.querySelectorAll('#wo-list > div').forEach(el => {
-              el.className = 'p-2.5 rounded-xl border cursor-pointer transition bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40';
-            });
-            div.className = 'p-2.5 rounded-xl border cursor-pointer transition bg-orange-950/40 border-orange-500/60 shadow-sm';
-            selectWO(hid, w.title, w.checklist, rawStatus, w.tanggal_program);
-          };
-          div.innerHTML = `
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-white text-xs">${w.checklist || 'WO #' + hid}</span>
-              <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${statusBadgeClass}">${rawStatus.toUpperCase()}</span>
-            </div>
-            <div class="text-[11px] text-slate-300 truncate mt-0.5">${w.title}</div>
-            <div class="text-[10px] text-slate-500 flex items-center justify-between mt-1">
-              <div class="flex items-center gap-1.5">
-                ${typeBadge}
-                <span>Header ID: ${hid}</span>
-              </div>
-              <span>📅 ${w.tanggal_program || '-'}</span>
-            </div>
-          `;
-          listContainer.appendChild(div);
-        });
+        const fresh = await fetchWOPageFromServer(targetPage, statusVal, typeVal, dateVal, signal);
+        if (genId !== woLoadGeneration) return;
+        renderWOListData(fresh.items, fresh.totalItems, fresh.page, fresh.perPage, typeLabel);
+        const totalPagesKnown = Math.max(1, Math.ceil(fresh.totalItems / fresh.perPage));
+        prefetchRemainingWOPages(cacheKey, fresh.page, totalPagesKnown, statusVal, typeVal, dateVal, genId);
       } catch (e) {
         if (e.name === 'AbortError') return;
         console.error(e);
         listContainer.innerHTML = `<div class="p-3 text-red-400">Gagal memuat WO: ${e.message}</div>`;
       }
     }
-
     async function selectWO(hid, title, no, status = 'process', tanggal = null) {
       activeHid = String(hid);
       activeTitle = title;
@@ -1518,14 +1722,24 @@
     // 1. P3STE PNC TIM PERSONIL (PRESET GLOBAL)
     // ========================================================
     const DEFAULT_KNOWN_PNC = [
+      { nipp: '64465', name: 'FURQON SUSILO WARDOYO', role: 'PNC' },
       { nipp: '72347', name: 'DIKA ARMANSYAH (Anda)', role: 'PNC' },
       { nipp: '69810', name: 'IWAN SETIAWAN', role: 'PNC' },
       { nipp: '69699', name: 'JUJUN JUNAEDI', role: 'PNC' },
       { nipp: '75276', name: 'RAIHAN HERPIAN', role: 'PNC' },
       { nipp: '45677', name: 'SUTISNA', role: 'PNC' },
-      { nipp: '49957', name: 'YATIYO', role: 'PNC' },
-      { nipp: '64465', name: 'FURQON SUSILO WARDOYO', role: 'PNC' }
+      { nipp: '49957', name: 'YATIYO', role: 'PNC' }
     ];
+
+    function prioritizeFurqonPNC(list) {
+      const copy = [...list];
+      const idx = copy.findIndex(p => String(p.nipp) === '64465');
+      if (idx > 0) {
+        const [furqon] = copy.splice(idx, 1);
+        copy.unshift(furqon);
+      }
+      return copy;
+    }
 
     function getStoredPNCList() {
       try {
@@ -1537,13 +1751,17 @@
             if (p.nipp === '49857') { p.nipp = '49957'; changed = true; }
             if (p.nipp === '64455') { p.nipp = '64465'; changed = true; }
           });
-          if (changed) {
-            localStorage.setItem('p3ste_known_pnc', JSON.stringify(list));
+          const sorted = prioritizeFurqonPNC(list);
+          if (sorted.length > 0 && sorted[0].nipp !== list[0]?.nipp) {
+            changed = true;
           }
-          return list;
+          if (changed) {
+            localStorage.setItem('p3ste_known_pnc', JSON.stringify(sorted));
+          }
+          return sorted;
         }
       } catch (e) {}
-      return DEFAULT_KNOWN_PNC;
+      return prioritizeFurqonPNC(DEFAULT_KNOWN_PNC);
     }
 
     function getStoredSelectedPNC() {
@@ -1563,7 +1781,7 @@
           return sel;
         }
       } catch (e) {}
-      return ['72347'];
+      return [loggedInUserNipp || '72347'];
     }
 
     function saveSelectedPNC(selectedNipps) {
@@ -1603,7 +1821,7 @@
             }
           });
 
-          const merged = Array.from(existingMap.values());
+          const merged = prioritizeFurqonPNC(Array.from(existingMap.values()));
           localStorage.setItem('p3ste_known_pnc', JSON.stringify(merged));
           renderPNCWidget();
           if (isManual) {
@@ -1637,17 +1855,17 @@
 
       container.innerHTML = '';
       list.forEach(p => {
-        const isSelf = (p.nipp === loggedInUserNipp);
+        const isSelf = (String(p.nipp) === String(loggedInUserNipp));
         if (isSelf) selected.add(p.nipp);
         const isChecked = selected.has(p.nipp);
         const cleanName = (p.name || '').replace(/\(Anda\)/g, '').trim();
         const displayName = isSelf ? `${cleanName} <span class="text-amber-400 font-bold">(Anda)</span>` : cleanName;
 
         const row = document.createElement('label');
-        row.className = `flex items-center justify-between p-2 rounded-xl border text-xs cursor-pointer transition select-none ${isChecked ? 'bg-amber-950/40 border-amber-500/50 text-white font-semibold' : 'bg-slate-900/40 border-slate-700/60 text-slate-400 hover:text-slate-200'}`;
+        row.className = `flex items-center justify-between p-2 rounded-xl border text-xs ${isSelf ? 'cursor-not-allowed' : 'cursor-pointer'} transition select-none ${isChecked ? 'bg-amber-950/40 border-amber-500/50 text-white font-semibold' : 'bg-slate-900/40 border-slate-700/60 text-slate-400 hover:text-slate-200'}`;
         row.innerHTML = `
           <div class="flex items-center gap-2 truncate">
-            <input type="checkbox" value="${p.nipp}" ${isChecked ? 'checked' : ''} onchange="togglePNC('${p.nipp}', this.checked)" class="rounded bg-slate-900 border-slate-700 text-amber-500 focus:ring-0">
+            <input type="checkbox" value="${p.nipp}" ${isChecked ? 'checked' : ''} ${isSelf ? 'disabled' : `onchange="togglePNC('${p.nipp}', this.checked)"`} class="rounded bg-slate-900 border-slate-700 text-amber-500 focus:ring-0 ${isSelf ? 'opacity-70 cursor-not-allowed' : ''}">
             <span class="truncate">${displayName}</span>
           </div>
           <span class="font-mono text-[10px] text-slate-400 ml-2">${p.nipp}</span>
@@ -1660,14 +1878,16 @@
     }
 
     function togglePNC(nipp, isChecked) {
+      if (String(nipp) === String(loggedInUserNipp)) return;
       const current = new Set(getStoredSelectedPNC());
+      if (loggedInUserNipp) current.add(String(loggedInUserNipp));
       if (isChecked) {
         current.add(nipp);
       } else {
         current.delete(nipp);
       }
-      if (current.size === 0) {
-        current.add('72347');
+      if (current.size === 0 && loggedInUserNipp) {
+        current.add(String(loggedInUserNipp));
       }
       saveSelectedPNC(Array.from(current));
       renderPNCWidget();
@@ -2299,51 +2519,6 @@
       }
     }
 
-    // ==========================================
-    // UPLOAD PHOTOS TO SERVER KAI
-    // ==========================================
-    async function executeUploadPhotos() {
-      if (!activeHid) {
-        alert('Pilih Work Order terlebih dahulu.');
-        return;
-      }
-
-      const localItems = Object.values(assetPhotosState).filter(p => p.source === 'local' && p.b64);
-      if (localItems.length === 0) {
-        alert('Tidak ada foto lokal baru yang siap diunggah. Silakan pilih foto atau gunakan folder.');
-        return;
-      }
-
-      const payloadImages = localItems.map(p => ({
-        funcloc: p.funcloc,
-        progress: p.progress,
-        image: p.b64
-      }));
-
-      log(`Mengunggah ${payloadImages.length} foto ke server KAI P3-STE ...`);
-      try {
-        const res = await fetch('/api/upload-photos', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            hid: activeHid,
-            images: payloadImages
-          })
-        });
-        const d = await res.json();
-        if (d.status === 200) {
-          log(`[🏆] BERHASIL! ${d.uploaded_count || payloadImages.length} foto dokumentasi tersimpan di server KAI!`);
-          await loadActiveWODetail(activeHid);
-        } else {
-          log(`[!] Upload Gagal: ${d.message}`);
-          alert(`Upload Gagal: ${d.message}`);
-        }
-      } catch (e) {
-        log(`[!] Error: ${e.message}`);
-        alert(`Error: ${e.message}`);
-      }
-    }
-
     function openPhotoViewerBySlot(funcloc, progress) {
       const key = `${funcloc}_${progress}`;
       const ph = assetPhotosState[key];
@@ -2548,13 +2723,14 @@
       if (btn) btn.disabled = true;
 
       try {
-        const res = await fetch(`/api/ppka/confirm?nipp=${encodeURIComponent(nipp)}`);
+        const queryParams = `nipp=${encodeURIComponent(nipp)}${activeHid ? `&hid=${encodeURIComponent(activeHid)}` : ''}`;
+        const res = await fetch(`/api/ppka/confirm?${queryParams}`);
         const data = await res.json();
         if (res.ok && data.found && data.data && data.data.name) {
           // Data resmi murni dari server KAI
           confirmedPPKAData = data.data;
           const officialName = data.data.name;
-          const officialPosition = data.data.position || 'PPKA Stasiun';
+          const officialPosition = data.data.position || 'Pengatur Perjalanan Kereta Api';
           if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = officialName;
           if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = officialPosition;
           if (displayEl) {
@@ -2567,12 +2743,10 @@
         } else {
           // Tidak ditemukan di server KAI
           confirmedPPKAData = null;
-          if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = '';
-          if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = '';
           if (displayEl) {
-            displayEl.innerHTML = `<span class="text-rose-400 text-[11px] block font-semibold">❌ NIPP ${nipp} tidak ditemukan di database server KAI.</span>`;
+            displayEl.innerHTML = `<span class="text-amber-400 text-[11px] block font-medium">⚠️ NIPP ${nipp} belum terdaftar otomatis di server KAI. Silakan lengkapi Nama Petugas di bawah:</span>`;
           }
-          log(`[PPKA] NIPP ${nipp} tidak ditemukan di database server KAI.`);
+          log(`[PPKA] NIPP ${nipp} tidak ditemukan otomatis di server KAI. Anda dapat mengisi nama petugas secara manual.`);
         }
       } catch (err) {
         log(`[PPKA] Gagal menghubungi server: ${err.message}`);
@@ -2672,14 +2846,18 @@
         };
       } else {
         const nippVal = (document.getElementById('ppka-nipp')?.value || '').trim();
-        const nameVal = (document.getElementById('ppka-organic-name')?.value || '').trim() || (confirmedPPKAData?.name || (nippVal ? `PPKA ${nippVal}` : ''));
-        const posVal = (document.getElementById('ppka-organic-position')?.value || '').trim() || (confirmedPPKAData?.position || 'PPKA Stasiun');
-        ppkaPayload = {
-          type: 'organic',
-          nipp: nippVal,
-          name: nameVal,
-          position: posVal
-        };
+        if (!nippVal) {
+          ppkaPayload = null;
+        } else {
+          const nameVal = (document.getElementById('ppka-organic-name')?.value || '').trim() || (confirmedPPKAData?.name || `PPKA ${nippVal}`);
+          const posVal = (document.getElementById('ppka-organic-position')?.value || '').trim() || (confirmedPPKAData?.position || 'Pengatur Perjalanan Kereta Api');
+          ppkaPayload = {
+            type: 'organic',
+            nipp: nippVal,
+            name: nameVal,
+            position: posVal
+          };
+        }
       }
       if (activeHid) {
         localStorage.setItem('p3ste_ppka_' + activeHid, JSON.stringify(ppkaPayload));
@@ -2729,7 +2907,8 @@
           if (isFinal) {
             alert(`BERHASIL!\nLembar Perawatan WO #${activeHid} telah dikirim final ke Kares.\nWaktu pekerjaan & personil telah tercatat.`);
             closeFinalConfirmationModal();
-            await loadWOs();
+            clearWOCacheForAccount();
+            await loadWOs(true);
             await loadActiveWODetail(activeHid);
           } else {
             alert(`[DRAFT TERSIMPAN]\n${itemsPayload.length} butir form & ${imagesPayload.length} foto untuk WO #${activeHid} berhasil disimpan sebagai Draft di server KAI.`);
@@ -2829,6 +3008,7 @@
     }
 
     function refreshData() {
+      clearWOCacheForAccount();
       init();
       if (activeHid) {
         loadActiveWODetail(activeHid);

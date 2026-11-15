@@ -412,7 +412,9 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
         return
         
     raw_content = res.get("content", [])
-    flat_items = checklist_form.flatten_checklist_items(raw_content)
+    flat_items = checklist_form.flatten_checklist_items(
+        raw_content, funcloc_list=res.get("funcloc") or []
+    )
     
     if not flat_items:
         print(" [!] Tidak ada butir pemeriksaan pada lembar perawatan ini.")
@@ -484,7 +486,9 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
             if konf == 'Y':
                 if configure_and_send_checklist(client, hid, to_save, wo_info=wo_info, raw_funclocs=raw_funclocs):
                     refreshed = client.get_content_checklist(hid)
-                    flat_items = checklist_form.flatten_checklist_items(refreshed.get("content", []))
+                    flat_items = checklist_form.flatten_checklist_items(
+                        refreshed.get("content", []), funcloc_list=refreshed.get("funcloc") or []
+                    )
             input("\n Tekan Enter untuk melanjutkan...")
 
         elif sub_pilihan == "2":
@@ -539,7 +543,9 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
                 if konf == 'Y':
                     if configure_and_send_checklist(client, hid, parsed_items, wo_info=wo_info, evaluation=kegiatan_data, raw_funclocs=raw_funclocs):
                         refreshed = client.get_content_checklist(hid)
-                        flat_items = checklist_form.flatten_checklist_items(refreshed.get("content", []))
+                        flat_items = checklist_form.flatten_checklist_items(
+                            refreshed.get("content", []), funcloc_list=refreshed.get("funcloc") or []
+                        )
             except Exception as e:
                 print(f" [!] Error saat import Excel: {e}")
             input("\n Tekan Enter untuk melanjutkan...")
@@ -1037,7 +1043,9 @@ def main():
                                     sukses += 1
                                     
                             if bundle_form == 'Y':
-                                flat_all = checklist_form.flatten_checklist_items(items)
+                                flat_all = checklist_form.flatten_checklist_items(
+                                    res.get("content", []), funcloc_list=res.get("funcloc") or []
+                                )
                                 to_save, stats = checklist_form.auto_fill_results(flat_all, fill_text_defaults=False)
                                 if to_save:
                                     print(f" [*] Mengirim data auto-fill ({len(to_save)} butir checklist) ke server...")

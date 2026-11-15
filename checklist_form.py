@@ -21,8 +21,8 @@ def flatten_checklist_items(content_data, funcloc_list=None):
     
     if isinstance(content_data, dict):
         if not funcloc_list:
-            funcloc_list = content_data.get("funcloc", [])
-        content_data = content_data.get("content", [])
+            funcloc_list = content_data.get("funcloc") or []
+        content_data = content_data.get("content") or []
 
     if not isinstance(content_data, list):
         return flat_items

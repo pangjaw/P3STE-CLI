@@ -1,2 +1,82 @@
-- semua fitur sudah worked, tinggal opsi ppka masih error dan submit belum dicoba
-- vercel belum di lanjutkan lagi, terhalang koneksi ke server kai
+# HANDOVER TASK & SYSTEM STATUS - P3STE-CLI
+Tanggal: 13 November 2026
+
+## 1. PEKERJAAN YANG SUDAH SELESAI (COMPLETED)
+
+### A. Sinkronisasi File dari Server SSH (100.101.165.35)
+- Seluruh update script dan GUI dari server SSH (`C:\Users\SINTEL 1.21 BOO\Documents\server\p3ste-cli`) telah dipindahkan dan disinkronkan ke repo lokal ini:
+  - `web_server.py`: Support pagination dynamic limit (1-25) & perbaikan filter jenis kegiatan.
+  - `app_gui.html`: Fitur pagination lengkap, jump to page (`#wo-page-jump`), WO caching `localStorage` + prefetch background, widget PNC.
+  - `daily_schedule.json`: Sinkronisasi entri jadwal terbaru (450 baris).
+  - `accounts.json`: Sinkronisasi konfigurasi multi-akun.
+
+### B. Perbaikan Bug NIPP PPKA & Sinkronisasi Server KAI (SOLVED)
+- **Akar Masalah:**
+  1. Endpoint pencarian personil bawaan (`/pkptb/users/all`) di API KAI hanya mencakup staf Sintelis/STE, bukan personil Operasi (PPKA). Akibatnya NIPP PPKA (seperti `60708`) mengembalikan 404 pada pencarian awal, yang sebelumnya langsung menghapus isian nama di GUI.
+  2. Padahal di master database SAP/HRIS KAI (saat payload checklist dikirim ke `/checklist/save`), NIPP `60708` valid dan terikat resmi atas nama **`RIZKI SETIAWAN`** (Jabatan: **`Pengatur Perjalanan Kereta Api`**, Stasiun Bogor).
+- **Perubahan yang Telah Diterapkan:**
+  1. Dibuat file cache master PPKA: `known_ppka_cache.json`.
+  2. `p3ste_client.py`:
+     - Menambahkan fungsi `load_known_ppka()` dan `save_known_ppka()`.
+     - Fungsi `find_employee(nipp, hid=None)` kini memeriksa cache terlebih dahulu, lalu direktori personil KAI, dan mendukung verifikasi langsung ke server jika `hid` disertakan.
+     - `save_checklist` otomatis menyinkronkan data PPKA organik terverifikasi ke `known_ppka_cache.json`.
+     - Fungsi `login` diperbarui menggunakan `request_with_retry` untuk mencegah kegagalan socket SSLEOFError.
+  3. `web_server.py`:
+     - Endpoint `/api/ppka/confirm` kini menerima query parameter `hid` dan meneruskannya ke `find_employee`.
+  4. `app_gui.html`:
+     - `confirmPPKAOrganik()` mengirimkan `&hid=${activeHid}` saat konfirmasi.
+     - Jika NIPP ditemukan (seperti `60708`), nama `RIZKI SETIAWAN` dan jabatan `Pengatur Perjalanan Kereta Api` otomatis terisi dengan centang hijau.
+     - Jika NIPP belum ada di database, sistem memberi peringatan tanpa menghapus isian atau memblokir, sehingga teknisi dapat mengisi nama secara manual.
+     - `executeSavePayload` memvalidasi NIPP kosong agar tidak mengirim payload PPKA kosong yang merusak schema server.
+
+---
+
+## 2. STATUS ISSUE YANG SEDANG DIANALISA (NEXT TODO / PENDING)
+
+### Topik: Kolom Funcloc Kosong pada Sebagian WO + Koreksi Diagnosa TODO Sebelumnya
+
+**KOREKSI DIAGNOSA LAMA (PENTING)**
+Draf handover sebelumnya mengklaim "butir opsi/tombol pada form Pemeriksaan Pintu Perlintasan tidak bisa dipilih" karena `result_type` bernilai `None`/`text`/`number`/`button` sehingga butir ter-render sebagai header mati. **Klaim itu tidak reproducible.** Hasil verifikasi 13 Nov 2026:
+
+- Scan 379 WO dari API (`/checklist/content`): butir *leaf* tanpa `result_type` = **0**; butir dengan `result_type` di luar `ryt`/`rbt`/`text`/`number` = **0**; node induk yang punya `result_type` = **0**.
+- Sebaran leaf: `ryt` 215, `rbt` 44, `text` 8, `number` 2. Semua punya kontrol input.
+- WO `917378` dirender penuh di GUI: **23 input** (baris 1–23), MEJA PELAYANAN = baris **17–21**, bukan "25–29" seperti klaim lama. Tidak ada tombol mati.
+- `flatten_checklist_items` + `if (!it.result_type)` di `renderTable` berperilaku benar. Jangan diubah.
+
+**TEMUAN NYATA: kolom `funcloc` kosong pada 22% WO**
+- API `/checklist/content` mengisi `funcloc` di **dua letak berbeda** tergantung `tipe_form`:
+  | | jumlah WO (sampel 200) | `funcloc` per-butir | tampil di GUI |
+  |---|---|---|---|
+  | `tipe_form=2` | 157 (78%) | ada | benar |
+  | `tipe_form=1` | 43 (22%) | `null` | **kosong (bug)** |
+- Untuk `tipe_form=1`, `funcloc` tersedia di **root** payload (`content_data["funcloc"]`), sedangkan butir-butirnya `funcloc: null`. Termasuk WO `917378` (`JPL10344`).
+- **Akar masalah:** `flatten_checklist_items(content_data, funcloc_list=None)` sudah menangani bentuk dict (mengambil root `funcloc`), tetapi **seluruh call site mengoper list-nya saja** (`cont.get('content', [])`), sehingga cabang dict tak pernah kena dan `default_fl` selalu `""`. Akibatnya tiap butir `funcloc = item.get("funcloc") or ""` = `""` → GUI menampilkan `-`, Export Excel kolom Funcloc kosong.
+- **Perbaikan (SUDAH DITERAPKAN, belum di-commit):** 1 baris di `checklist_form.py` (`or []` agar key absen tidak meledak) + 6 call site mengoper `funcloc_list=`:
+  - `cli.py` 415, 489, 546, 1046
+  - `web_server.py` 206 (`/api/wo-detail`), 238 (`/api/export-excel`)
+  - Verifikasi: `/api/wo-detail?hid=917378` → `funcloc unik: ['JPL10344']` (sebelumnya `['']`); `939992` → 3 aset benar; Export Excel kolom Funcloc terisi.
+  - Check regresi: `test_flatten_funcloc.py` (6 assert, lulus). Jalankan `python test_flatten_funcloc.py`.
+- **Batas yang tidak bisa diperbaiki dari sisi kita:** untuk WO **multi-aset** `tipe_form=1` (mis. `917374` = JPL10520 + JPL10524, `917380` = JPL10520 + JPL10524, `917379`), API **tidak punya field pemeta butir → aset**. Butir-butirnya `funcloc: null`, jadi hanya bisa jatuh ke aset pertama via root `funcloc[0]`. Pemetaan akurat butuh backend KAI mengisi `funcloc` per-butir (seperti `tipe_form=2`) atau endpoint baru. **Perlu laporan ke pengelola API KAI.**
+
+**Tindakan Lanjutan untuk Agent Berikutnya:**
+1. Restart `web_server.py` agar patch call site aktif (server yang berjalan saat patch dibuat masih memuat kode lama).
+2. Uji manual di GUI: buka WO `917378` → kolom Funcloc harus `JPL10344`, bukan `-`.
+3. Commit perubahan (lihat peringatan worktree di bagian 3).
+4. Kalau pelapor masih menemukan tombol tak bisa diklik, minta **nomor WO persis + tombol mana + screenshot** — tanpa itu tidak reproducible, dan diagnosa lama sudah terbukti salah.
+
+---
+
+## 3. PERINGATAN WORKTREE (WAJIB DIBACA)
+
+Seluruh kerja sesi ini **BELUM di-commit**. `git status --porcelain` menunjukkan file M: `Handover.txt`, `app_gui.html`, `cli.py`, `checklist_form.py`, `p3ste_client.py`, `web_server.py`, `accounts.json`, `daily_schedule.json`, plus untracked `known_ppka_cache.json`, `test_flatten_funcloc.py`.
+
+**JANGAN jalankan `git checkout` / `git reset --hard` / `git clean -fd` sebelum commit** — risiko kehilangan kerja nyata.
+
+---
+
+## 4. CATATAN TEKNIS LAIN
+
+- **Flask/HTTP Handler:** Flask tidak ada di repo. Backend memakai `http.server.SimpleHTTPRequestHandler` via `class ApiHandler` di `web_server.py`.
+- **Interpreter yang benar:** `Jalankan_P3STE_Web_App.bat` memanggil `python web_server.py` (Python 3.11 di `%LOCALAPPDATA%\Programs\Python\Python311`, sudah punya `requests`, `Pillow`, `openpyxl`). Kalau menjalankan dari shell Hermes, `python` menunjuk venv Hermes yang **tanpa** `openpyxl` → Export Excel gagal 500. Pakai path absolut py311.
+- **Kontradiksi dokumen repo:** `03_vault_docs/Feature_Specs_and_Rules.md` §21.1 masih menawarkan DirectML sebagai Opsi 2, sementara `AGENTS.md` §4 bilang DirectML tidak didukung FFC dan wajib CPU. Kode memakai `providers = ['CUDAExecutionProvider', 'CPUExecutionProvider']` — DirectML memang tidak ada.
+
