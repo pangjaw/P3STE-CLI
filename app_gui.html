@@ -302,15 +302,27 @@
           <!-- Hidden File Input for Single Photo Selection -->
           <input type="file" id="single-photo-input" accept="image/*" onchange="handleSinglePhotoSelected(event)" class="hidden">
 
+          <!-- Switcher Mode Foto & Header -->
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/60 pb-3">
             <div>
               <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                <span>📸</span> Dokumentasi Foto Perawatan Per Aset (0%, 50%, 100%)
+                <span>📸</span> Dokumentasi Foto Kegiatan (0%, 50%, 100%)
               </h4>
-              <p class="text-xs text-slate-400">Setiap baris aset dapat diisi via folder, dipilih satu per satu, atau langsung <strong>Drag & Drop (Tarik & Lepas)</strong> file foto ke dalam slot.</p>
+              <p class="text-xs text-slate-400">Pilih mode foto sesuai jenis WO: <strong>1 Baris Global</strong> (Catu Daya, Telkom, Kabel) atau <strong>Per Aset</strong> (Wesel, Sinyal).</p>
             </div>
-            <div id="photo-global-stats" class="text-xs px-3 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 font-mono">
-              0 Aset • 0 Foto
+            <div class="flex items-center gap-2">
+              <!-- Mode Toggle Pill -->
+              <div class="bg-slate-900 border border-slate-700 p-1 rounded-xl flex items-center gap-1 text-xs">
+                <button type="button" id="btn-photo-mode-global" onclick="setPhotoMode('global')" class="px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow">
+                  <span>🔘</span> 1 Baris Global
+                </button>
+                <button type="button" id="btn-photo-mode-asset" onclick="setPhotoMode('per_asset')" class="px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1.5 text-slate-400 hover:text-white">
+                  <span>👥</span> Per Aset (<span id="photo-mode-asset-count">1</span>)
+                </button>
+              </div>
+              <div id="photo-global-stats" class="text-xs px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 font-mono">
+                0 Aset • 0 Foto
+              </div>
             </div>
           </div>
 
@@ -2110,6 +2122,44 @@
     let assetFolderPaths = {}; // key: funcloc => folder path string
     let scannedFolderPhotos = [];
     let targetUploadSlot = null; // { funcloc, progress }
+    let photoUploadMode = 'auto'; // 'global' (1 baris mewakili seluruh WO) | 'per_asset' (1 baris per funcloc)
+
+    function detectDefaultPhotoMode(title, assetList, serverImgs) {
+      if (serverImgs && serverImgs.length > 0) {
+        const hasNullFl = serverImgs.some(img => !img.funcloc);
+        if (hasNullFl || serverImgs.length <= 3) return 'global';
+        if (serverImgs.length > 3) return 'per_asset';
+      }
+      const t = (title || '').toUpperCase();
+      const globalKeywords = ['CATU DAYA', 'CATUDAYA', 'TELEKOMUNIKASI', 'SERAT OPTIK', 'RUANG RELAY', 'KABEL', 'RADIO', 'UPS', 'GENSET'];
+      if (globalKeywords.some(k => t.includes(k))) return 'global';
+      return assetList.length > 1 ? 'per_asset' : 'global';
+    }
+
+    function setPhotoMode(mode) {
+      photoUploadMode = mode;
+      updatePhotoModeToggleUI();
+      renderAssetPhotoGrid();
+    }
+
+    function updatePhotoModeToggleUI() {
+      const btnGlobal = document.getElementById('btn-photo-mode-global');
+      const btnAsset = document.getElementById('btn-photo-mode-asset');
+      const assetCountEl = document.getElementById('photo-mode-asset-count');
+      const assetList = getActiveAssetList();
+      
+      if (assetCountEl) assetCountEl.innerText = assetList.length;
+
+      if (btnGlobal && btnAsset) {
+        if (photoUploadMode === 'global') {
+          btnGlobal.className = 'px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow';
+          btnAsset.className = 'px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1.5 text-slate-400 hover:text-white';
+        } else {
+          btnGlobal.className = 'px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1.5 text-slate-400 hover:text-white';
+          btnAsset.className = 'px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow';
+        }
+      }
+    }
 
     function getActiveAssetList() {
       let list = [];
@@ -2136,15 +2186,21 @@
     function initAssetPhotos() {
       assetPhotosState = {};
       const assetList = getActiveAssetList();
+      const serverImgs = activeDetail.image_kegiatan || [];
+
+      // Otomatis tentukan mode photo (global vs per_asset)
+      photoUploadMode = detectDefaultPhotoMode(activeTitle, assetList, serverImgs);
+      updatePhotoModeToggleUI();
 
       // Muat foto dokumentasi yang tersimpan di server KAI (image_kegiatan)
-      const serverImgs = activeDetail.image_kegiatan || [];
       serverImgs.forEach(s => {
-        const sFl = s.funcloc || assetList[0]?.id || 'ASET';
+        const rawFl = s.funcloc;
+        const sFl = (!rawFl || photoUploadMode === 'global') ? 'GLOBAL' : (rawFl || assetList[0]?.id || 'GLOBAL');
         const sProg = Number(s.progress);
         const key = `${sFl}_${sProg}`;
         assetPhotosState[key] = {
-          funcloc: sFl,
+          funcloc: rawFl || null,
+          slotFuncloc: sFl,
           progress: sProg,
           source: 'server',
           url: `/api/proxy-image?url=${encodeURIComponent(s.image)}&_t=${Date.now()}`,
@@ -2157,19 +2213,58 @@
       renderAssetPhotoGrid();
     }
 
+    function replicatePhotosToAllAssets(sourceFl) {
+      const assetList = getActiveAssetList();
+      if (assetList.length <= 1) return;
+      const progs = [0, 50, 100];
+      let copied = 0;
+      assetList.forEach(targetAsset => {
+        if (targetAsset.id === sourceFl) return;
+        progs.forEach(prog => {
+          const srcKey = `${sourceFl}_${prog}`;
+          const srcPh = assetPhotosState[srcKey];
+          if (srcPh) {
+            const destKey = `${targetAsset.id}_${prog}`;
+            assetPhotosState[destKey] = {
+              funcloc: targetAsset.id,
+              slotFuncloc: targetAsset.id,
+              progress: prog,
+              source: srcPh.source,
+              url: srcPh.url,
+              b64: srcPh.b64,
+              filename: srcPh.filename,
+              size: srcPh.size,
+              rawUrl: srcPh.rawUrl
+            };
+            copied++;
+          }
+        });
+      });
+      renderAssetPhotoGrid();
+      alert(`Berhasil mereplikasi ${copied} foto dari [${sourceFl}] ke seluruh aset lainnya.`);
+    }
+
     function renderAssetPhotoGrid() {
       const container = document.getElementById('assets-photos-container');
       if (!container) return;
 
-      const assetList = getActiveAssetList();
-      let totalSlots = assetList.length * 3;
+      const rawAssetList = getActiveAssetList();
+      const isGlobal = photoUploadMode === 'global';
+      const displayAssetList = isGlobal ? [{
+        id: 'GLOBAL',
+        desc: activeTitle || `Dokumentasi Seluruh WO #${activeHid}`,
+        isGlobal: true,
+        originalAssets: rawAssetList
+      }] : rawAssetList;
+
+      let totalSlots = displayAssetList.length * 3;
       let totalFilled = 0;
       let totalLocal = 0;
       let totalServer = 0;
 
       container.innerHTML = '';
 
-      assetList.forEach((asset, idx) => {
+      displayAssetList.forEach((asset, idx) => {
         let assetFilledCount = 0;
         [0, 50, 100].forEach(p => {
           if (assetPhotosState[`${asset.id}_${p}`]) assetFilledCount++;
@@ -2182,18 +2277,28 @@
         let cardHtml = `
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/60 pb-2.5">
             <div class="flex items-center gap-2">
-              <span class="w-6 h-6 rounded-lg bg-orange-600/20 text-orange-400 border border-orange-500/30 flex items-center justify-center font-bold text-xs font-mono">
-                ${idx + 1}
+              <span class="w-6 h-6 rounded-lg ${isGlobal ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30' : 'bg-orange-600/20 text-orange-400 border border-orange-500/30'} flex items-center justify-center font-bold text-xs font-mono">
+                ${isGlobal ? '★' : idx + 1}
               </span>
               <div>
                 <div class="font-bold text-white text-xs flex items-center gap-2">
                   <span class="font-mono text-blue-400 bg-blue-950/80 border border-blue-500/40 px-2 py-0.5 rounded text-[11px]">${asset.id}</span>
                   <span>${asset.desc || 'ASET'}</span>
+                  ${isGlobal && rawAssetList.length > 1 ? `
+                    <span class="text-[10px] text-slate-400 bg-slate-900 border border-slate-700 px-2 py-0.5 rounded">
+                      Mewakili ${rawAssetList.length} Funcloc (${rawAssetList.map(a => a.id).join(', ')})
+                    </span>
+                  ` : ''}
                 </div>
               </div>
             </div>
 
             <div class="flex items-center gap-2">
+              ${!isGlobal && rawAssetList.length > 1 && assetFilledCount > 0 ? `
+              <button onclick="replicatePhotosToAllAssets('${asset.id}')" class="px-2 py-0.5 bg-indigo-900/80 hover:bg-indigo-700 border border-indigo-500/50 text-indigo-200 rounded text-[10px] font-semibold flex items-center gap-1 transition" title="Terapkan 3 foto aset ini ke seluruh aset lainnya">
+                <span>📋</span> Samakan ke Semua Aset
+              </button>
+              ` : ''}
               <span class="text-[10px] font-mono px-2 py-0.5 rounded font-bold ${assetFilledCount === 3 ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : (assetFilledCount > 0 ? 'bg-amber-950 text-amber-300 border border-amber-500/40' : 'bg-slate-900 text-slate-400 border border-slate-700')}">
                 ${assetFilledCount} / 3 Foto Terisi
               </span>
@@ -2214,12 +2319,12 @@
             <button onclick="applyFolderToAsset('${asset.id}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold text-xs shadow flex items-center gap-1 transition">
               <span>⚡</span> Terapkan Folder
             </button>
-            ${idx === 0 && assetList.length > 1 ? `
+            ${!isGlobal && idx === 0 && rawAssetList.length > 1 ? `
             <button onclick="applyFolderToAllAssetsFromFirst()" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg font-bold text-xs shadow flex items-center gap-1 transition" title="Terapkan path folder Aset 1 ke seluruh aset lainnya">
-              <span>👥</span> Samakan ke Semua Aset
+              <span>👥</span> Samakan Folder ke Semua
             </button>
             ` : ''}
-            ${idx > 0 ? `
+            ${!isGlobal && idx > 0 ? `
             <button onclick="copyFolderFromFirst('${asset.id}')" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-xs font-medium transition" title="Gunakan path folder yang sama dengan Aset 1">
               Sama dgn Aset 1
             </button>
@@ -2299,13 +2404,21 @@
       // Update Header Stats & Bottom Summary
       const statsEl = document.getElementById('photo-global-stats');
       if (statsEl) {
-        statsEl.innerText = `${assetList.length} Aset • ${totalFilled}/${totalSlots} Foto (${totalServer} di Cloud, ${totalLocal} Siap Unggah)`;
+        if (isGlobal) {
+          statsEl.innerText = `Mode Global (1 Baris) • ${totalFilled}/3 Foto (${totalServer} di Cloud, ${totalLocal} Siap Unggah)`;
+        } else {
+          statsEl.innerText = `${rawAssetList.length} Aset • ${totalFilled}/${totalSlots} Foto (${totalServer} di Cloud, ${totalLocal} Siap Unggah)`;
+        }
       }
 
       const summaryEl = document.getElementById('photo-upload-summary');
       if (summaryEl) {
         summaryEl.innerHTML = `
           Siap diunggah: <strong class="text-amber-400 font-mono">${totalLocal} Foto Lokal</strong> 
+          • Tersimpan di Server: <strong class="text-emerald-400 font-mono">${totalServer} Foto</strong>
+        `;
+      }
+    }
           • Tersimpan di Server: <strong class="text-emerald-400 font-mono">${totalServer} Foto</strong>
         `;
       }
@@ -2869,11 +2982,14 @@
       const lonSubmit = lon || document.getElementById('gps-longitude')?.value || '106.790510';
 
       const allFilledPhotos = Object.values(assetPhotosState);
-      const imagesPayload = allFilledPhotos.map(p => ({
-        funcloc: p.funcloc,
-        progress: p.progress,
-        image: p.source === 'local' ? p.b64 : (p.rawUrl || p.url)
-      }));
+      const isGlobalPhoto = photoUploadMode === 'global';
+      const imagesPayload = allFilledPhotos
+        .filter(p => isGlobalPhoto ? (p.slotFuncloc === 'GLOBAL' || p.funcloc === null || p.funcloc === 'GLOBAL') : (p.slotFuncloc !== 'GLOBAL'))
+        .map(p => ({
+          funcloc: isGlobalPhoto ? null : (p.funcloc || (p.slotFuncloc !== 'GLOBAL' ? p.slotFuncloc : null)),
+          progress: p.progress,
+          image: p.source === 'local' ? p.b64 : (p.rawUrl || p.url)
+        }));
 
       log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI KE KARES' : 'DRAFT'}) : ${itemsPayload.length} butir form, ${imagesPayload.length} total foto dokumentasi ...`);
       try {

@@ -480,5 +480,119 @@
       "end": "2026-11-13 07:47:00",
       "duration": 15
     }
+  ],
+  "2026-11-15": [
+    {
+      "wo_id": "941615",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11806",
+      "start": "2026-11-15 06:00:00",
+      "end": "2026-11-15 06:15:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941615",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11841",
+      "start": "2026-11-15 06:16:00",
+      "end": "2026-11-15 06:31:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941615",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11859",
+      "start": "2026-11-15 06:32:00",
+      "end": "2026-11-15 06:47:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941611",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11886",
+      "start": "2026-11-15 06:48:00",
+      "end": "2026-11-15 07:03:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941588",
+      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI LUAR STASIUN 1 BULANAN",
+      "funcloc": "TRA10132",
+      "start": "2026-11-15 08:24:00",
+      "end": "2026-11-15 08:39:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941571",
+      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI LUAR STASIUN 1 BULANAN",
+      "funcloc": "TLK10316",
+      "start": "2026-11-15 08:40:00",
+      "end": "2026-11-15 08:55:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941566",
+      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI STASIUN 1 BULANAN",
+      "funcloc": "TLK10671",
+      "start": "2026-11-15 08:56:00",
+      "end": "2026-11-15 09:11:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941561",
+      "wo_title": "PERAWATAN PERALATAN DALAM PERSINYALAN ELEKTRIK 1 BULANAN",
+      "funcloc": "TLK10746",
+      "start": "2026-11-15 09:12:00",
+      "end": "2026-11-15 09:27:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941559",
+      "wo_title": "PERAWATAN PERALATAN DALAM PERSINYALAN ELEKTRIK 1 BULANAN",
+      "funcloc": "INB10517",
+      "start": "2026-11-15 09:28:00",
+      "end": "2026-11-15 09:43:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941551",
+      "wo_title": "PERAWATAN CATU DAYA 1 BULANAN",
+      "funcloc": "CDA10260",
+      "start": "2026-11-15 09:28:00",
+      "end": "2026-11-15 09:43:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941543",
+      "wo_title": "PERAWATAN WESEL ELEKTRIK 2 MINGGUAN",
+      "funcloc": "WSL11097",
+      "start": "2026-11-15 09:44:00",
+      "end": "2026-11-15 09:59:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941543",
+      "wo_title": "PERAWATAN WESEL ELEKTRIK 2 MINGGUAN",
+      "funcloc": "WSL11098",
+      "start": "2026-11-15 10:00:00",
+      "end": "2026-11-15 10:15:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941543",
+      "wo_title": "PERAWATAN WESEL ELEKTRIK 2 MINGGUAN",
+      "funcloc": "WSL11099",
+      "start": "2026-11-15 10:16:00",
+      "end": "2026-11-15 10:31:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "941543",
+      "wo_title": "PERAWATAN WESEL ELEKTRIK 2 MINGGUAN",
+      "funcloc": "WSL11100",
+      "start": "2026-11-15 10:32:00",
+      "end": "2026-11-15 10:47:00",
+      "duration": 15
+    }
   ]
 }

@@ -582,34 +582,25 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
 
             print(f" Ditemukan {len(unique_fl)} target aset.\n")
             print(" PILIHAN METODE UPLOAD FOTO:")
-            print(" [1] Upload Sekaligus Ketiga Foto (0%, 50%, 100%) ke Semua Aset")
+            print(" [1] Upload Sekaligus Ketiga Foto (0%, 50%, 100%) ke Setiap Aset (Multi-Row)")
             print(" [2] Upload Foto per Progress Tertentu (Pilih 0%, 50%, atau 100% saja)")
+            print(" [3] Upload 1 Baris Foto Global (Representasi Seluruh WO, funcloc=null - Catu Daya/Telkom/Kabel)")
             print(" [0] Batal")
-            metode = input(" Masukkan pilihan [1/2/0] default [1]: ").strip()
+            metode = input(" Masukkan pilihan [1/2/3/0] default [1]: ").strip()
 
             if metode == "0":
                 continue
 
-            selected_progress = [0, 50, 100]
-            if metode == "2":
-                prog_choice = input(" Pilih progress yang ingin diunggah [0 / 50 / 100]: ").strip()
-                if prog_choice in ["0", "50", "100"]:
-                    selected_progress = [int(prog_choice)]
-                else:
-                    print(" [!] Pilihan tidak valid. Menggunakan semua progress (0, 50, 100).")
-
             # Bangun image_kegiatan payload dengan Base64
             import base64
             images_payload = []
-            print("\n HASIL PENCOCOKAN FOTO:")
-            print("-" * 70)
-            for u in unique_fl:
-                u_id = u.get("id") or u.get("funcloc")
-                u_desc = u.get("desc") or wo_title
-                matched_p = match_photos_for_asset(u_id, u_desc, str(p_folder))
 
-                print(f" Aset [{u_id}] - {u_desc}:")
-                for prog in selected_progress:
+            if metode == "3":
+                # Mode 1 Baris Foto Global (funcloc = None)
+                print("\n HASIL PENCOCOKAN FOTO GLOBAL (1 BARIS):")
+                print("-" * 70)
+                matched_p = match_photos_for_asset("GLOBAL", wo_title, str(p_folder))
+                for prog in [0, 50, 100]:
                     key = f"{prog}%"
                     img_file = matched_p.get(key)
                     if img_file and img_file.exists():
@@ -620,13 +611,48 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
                             images_payload.append({
                                 "image": b64_str,
                                 "progress": prog,
-                                "funcloc": u_id
+                                "funcloc": None
                             })
                         except Exception as e:
                             print(f"   [!] Gagal membaca berkas: {e}")
                     else:
                         print(f"   ├─ [{key:>4s}] : ❌ Tidak Ditemukan")
                 print()
+            else:
+                selected_progress = [0, 50, 100]
+                if metode == "2":
+                    prog_choice = input(" Pilih progress yang ingin diunggah [0 / 50 / 100]: ").strip()
+                    if prog_choice in ["0", "50", "100"]:
+                        selected_progress = [int(prog_choice)]
+                    else:
+                        print(" [!] Pilihan tidak valid. Menggunakan semua progress (0, 50, 100).")
+
+                print("\n HASIL PENCOCOKAN FOTO:")
+                print("-" * 70)
+                for u in unique_fl:
+                    u_id = u.get("id") or u.get("funcloc")
+                    u_desc = u.get("desc") or wo_title
+                    matched_p = match_photos_for_asset(u_id, u_desc, str(p_folder))
+
+                    print(f" Aset [{u_id}] - {u_desc}:")
+                    for prog in selected_progress:
+                        key = f"{prog}%"
+                        img_file = matched_p.get(key)
+                        if img_file and img_file.exists():
+                            print(f"   ├─ [{key:>4s}] : {img_file.name} ({img_file.stat().st_size // 1024} KB)")
+                            try:
+                                with open(img_file, "rb") as bf:
+                                    b64_str = base64.b64encode(bf.read()).decode("utf-8")
+                                images_payload.append({
+                                    "image": b64_str,
+                                    "progress": prog,
+                                    "funcloc": u_id
+                                })
+                            except Exception as e:
+                                print(f"   [!] Gagal membaca berkas: {e}")
+                        else:
+                            print(f"   ├─ [{key:>4s}] : ❌ Tidak Ditemukan")
+                    print()
 
             if not images_payload:
                 print(" [!] Tidak ada file foto yang cocok untuk diunggah.")

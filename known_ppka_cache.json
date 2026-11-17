@@ -16,5 +16,11 @@
     "name": "BUDI",
     "position": "PPKA",
     "work_location": "Stasiun"
+  },
+  "52555": {
+    "nipp": "52555",
+    "name": "RIADI FIRMAN NUGRAHA",
+    "position": "Pengatur Perjalanan Kereta Api",
+    "work_location": "Stasiun"
   }
 }

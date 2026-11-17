@@ -59,3 +59,27 @@ For multi-step tasks, state a brief plan:
 ```
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+
+## 5. Workflow: Investigasi, Rencana, & Pelacakan (PLAN.md & PROGRESS.md)
+
+Setiap kali pengguna melaporkan **bug, isu, atau permintaan pembaruan (update)**, agen **DILARANG LANGSUNG MEMODIFIKASI KODE**. Ikuti alur kerja terstruktur berikut:
+
+1. **Investigasi Mendalam Terlebih Dahulu (Investigation First):**
+   - Periksa fakta dan telusuri bukti nyata di kode/database/API (bukan asumsi).
+   - Pastikan nomor baris dan fungsi spesifik yang bermasalah teridentifikasi dengan jelas.
+
+2. **Ajukan Analisa & Dapatkan Persetujuan User:**
+   - Jelaskan akar masalah, temuan bukti, dan usulan rencana perbaikan kepada pengguna.
+   - Jangan menyentuh file produksi sebelum pengguna menyetujui arah rencana.
+
+3. **Dokumentasikan ke `PLAN.md` (Cetak Biru Teknis):**
+   - Tuliskan akar masalah & bukti nyata (file dan nomor baris).
+   - Tuliskan spesifikasi solusi teknis (rumus, logika pengganti, atau format payload).
+   - Tuliskan mitigasi risiko dan cara verifikasi/testing.
+   - Pecah solusi menjadi beberapa task kerja yang modular dan terukur.
+
+4. **Inisialisasi & Pantau via `PROGRESS.md` (Papan Kontrol Kerja):**
+   - Buat daftar tugas berbasis checklist markdown (`- [ ] Task 1...`, `- [ ] Task 2...`).
+   - Perbarui checklist menjadi `[x]` secara bertahap saat setiap task selesai diverifikasi.
+   - Jaga agar `PROGRESS.md` tetap ringkas agar mudah dilacak dan hemat token konteks.
+
