@@ -10,6 +10,11 @@ import checklist_form
 
 PORT = 8765
 client = P3SteClient()
+# Sesi dianggap kosong sampai user memilih akun, walau session.json masih menyimpan token lama.
+session_chosen = False
+
+def is_logged_in():
+    return session_chosen and client.check_auth()
 
 def _get_accounts_file():
     tmp = Path("/tmp/accounts.json")
@@ -127,19 +132,20 @@ class P3SteHandler(BaseHTTPRequestHandler):
             self.send_json({
                 'status': 200,
                 'service': 'P3-STE API Serverless Engine',
-                'logged_in': bool(client.token),
-                'active_user': client.user_data
+                'logged_in': is_logged_in(),
+                'active_user': client.user_data if is_logged_in() else None
             })
             return
 
         # 1. API Status / Auth
         if path == '/api/status':
-            user = client.user_data or {}
+            user = client.user_data or {} if is_logged_in() else {}
             self.send_json({
-                'logged_in': bool(client.token),
+                'logged_in': is_logged_in(),
                 'user': user,
                 'token': client.token[:10] + '...' if client.token else None,
-                'has_env': getattr(client, 'has_env', False)
+                'has_env': getattr(client, 'has_env', False),
+                'session_chosen': session_chosen
             })
 
         # 1b. API List Personil PNC dari Server KAI (/users)
@@ -177,20 +183,63 @@ class P3SteHandler(BaseHTTPRequestHandler):
             type_filter = qs.get('type', [None])[0]
             status_int = int(status) if status and status.isdigit() else None
             try:
-                res = client.get_daftar_perawatan(page=page, status=status_int, tanggal_program=date_filter, limit=limit)
-                # Filter jenis kegiatan: Pemeriksaan / Perawatan jika dipilih
-                if type_filter and type_filter in ['pemeriksaan', 'perawatan'] and 'content' in res and 'data' in res['content']:
-                    raw_items = res['content']['data']
-                    filtered = []
-                    for it in raw_items:
-                        title_upper = (it.get('title') or '').upper()
-                        t_id = it.get('type_id')
-                        if type_filter == 'pemeriksaan' and ('PEMERIKSAAN' in title_upper or t_id == 1):
-                            filtered.append(it)
-                        elif type_filter == 'perawatan' and ('PERAWATAN' in title_upper or t_id == 2):
-                            filtered.append(it)
-                    res['content']['data'] = filtered
-                self.send_json(res)
+                # ponytail: filter tipe sebelum paginasi; limit 5 halaman KAI untuk hindari hang
+                # Upgrade path: implementasi filter di endpoint KAI atau cache prediktif multi-halaman
+                raw_items = []
+                total_from_kai = 0
+                current_page = page
+                pages_checked = 0
+                max_pages = 5
+                
+                while len(raw_items) < limit and pages_checked < max_pages:
+                    res = client.get_daftar_perawatan(
+                        page=current_page,
+                        status=status_int,
+                        tanggal_program=date_filter,
+                        limit=limit
+                    )
+                    
+                    # Cek kegagalan dari KAI
+                    if not res or res.get('status') == 401 or 'content' not in res:
+                        self.send_json({'status': 401, 'message': 'Token KAI kedaluwarsa. Login ulang.'}, status=401)
+                        return
+                    
+                    page_items = res.get('content', {}).get('data', [])
+                    total_from_kai = res.get('content', {}).get('total', 0) or 0
+                    
+                    if not page_items:
+                        break  # Habis halaman
+                    
+                    # Filter jenis kegiatan
+                    if type_filter and type_filter in ['pemeriksaan', 'perawatan']:
+                        for it in page_items:
+                            title_upper = (it.get('title') or '').upper()
+                            t_id = it.get('type_id')
+                            if type_filter == 'pemeriksaan' and ('PEMERIKSAAN' in title_upper or t_id == 1):
+                                raw_items.append(it)
+                            elif type_filter == 'perawatan' and ('PERAWATAN' in title_upper or t_id == 2):
+                                raw_items.append(it)
+                            if len(raw_items) >= limit:
+                                break
+                    else:
+                        raw_items.extend(page_items)
+                    
+                    if len(raw_items) >= limit:
+                        break
+                    
+                    current_page += 1
+                    pages_checked += 1
+                
+                # Balas dengan items terkumpul dan total asli dari KAI
+                self.send_json({
+                    'status': 200,
+                    'content': {
+                        'page': page,
+                        'limit': limit,
+                        'total': total_from_kai,
+                        'data': raw_items[:limit]
+                    }
+                })
             except Exception as e:
                 self.send_json({'status': 500, 'message': str(e)}, status=500)
 
@@ -431,6 +480,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
 
         # 1b. API Switch Account
         elif path == '/api/accounts/switch':
+            global session_chosen
             target_nipp = str(data.get("nipp", "")).strip()
             accs = load_accounts()
             target = next((a for a in accs.get("accounts", []) if str(a.get("nipp")) == target_nipp), None)
@@ -439,6 +489,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 return
             ok, msg = client.login(target["nipp"], target["password"])
             if ok:
+                session_chosen = True
                 accs["active_nipp"] = target["nipp"]
                 if client.user_data and client.user_data.get("nama"):
                     target["name"] = client.user_data.get("nama")
@@ -447,7 +498,8 @@ class P3SteHandler(BaseHTTPRequestHandler):
                     "status": 200,
                     "message": f"Berhasil beralih ke akun {target.get('name')} (NIPP: {target['nipp']}).",
                     "user": client.user_data,
-                    "active_nipp": target["nipp"]
+                    "active_nipp": target["nipp"],
+                    "session_chosen": True
                 })
             else:
                 self.send_json({"status": 400, "message": f"Gagal login ke server KAI: {msg}"}, status=400)
@@ -456,6 +508,14 @@ class P3SteHandler(BaseHTTPRequestHandler):
         elif path == '/api/accounts/save':
             nipp = str(data.get("nipp", "")).strip()
             pwd = str(data.get("password", "")).strip()
+            accs = load_accounts()
+            accounts_list = accs.get("accounts", [])
+            existing = next((a for a in accounts_list if str(a.get("nipp")) == nipp), None)
+            
+            # Jika edit (NIPP ada) dan password kosong, pakai password tersimpan
+            if existing and not pwd:
+                pwd = existing.get("password", "")
+            
             if not nipp or not pwd:
                 self.send_json({"status": 400, "message": "NIPP dan Password wajib diisi."}, status=400)
                 return
@@ -470,9 +530,6 @@ class P3SteHandler(BaseHTTPRequestHandler):
             u_name = test_c.user_data.get("nama") if test_c.user_data else (data.get("name") or "TEKNISI")
             u_role = test_c.user_data.get("role") if test_c.user_data else "PNC"
             
-            accs = load_accounts()
-            accounts_list = accs.get("accounts", [])
-            existing = next((a for a in accounts_list if str(a.get("nipp")) == nipp), None)
             if existing:
                 existing["password"] = pwd
                 existing["name"] = u_name

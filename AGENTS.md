@@ -60,26 +60,57 @@ For multi-step tasks, state a brief plan:
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
-## 5. Workflow: Investigasi, Rencana, & Pelacakan (PLAN.md & PROGRESS.md)
+## 5. Alur Kerja Otomatis (Bug / Update / Fitur)
 
-Setiap kali pengguna melaporkan **bug, isu, atau permintaan pembaruan (update)**, agen **DILARANG LANGSUNG MEMODIFIKASI KODE**. Ikuti alur kerja terstruktur berikut:
+Setiap laporan bug, permintaan update, atau fitur baru: jalankan 3 tahap berurutan. Jangan lompat ke kode produksi.
 
-1. **Investigasi Mendalam Terlebih Dahulu (Investigation First):**
-   - Periksa fakta dan telusuri bukti nyata di kode/database/API (bukan asumsi).
-   - Pastikan nomor baris dan fungsi spesifik yang bermasalah teridentifikasi dengan jelas.
+Vault proyek ini adalah folder `vault/` (bukan `03_vault_docs/`). Indeks: `VAULT.md`. Prinsip coding tetap di bagian 1–4 dan `GEMINI.md`.
 
-2. **Ajukan Analisa & Dapatkan Persetujuan User:**
-   - Jelaskan akar masalah, temuan bukti, dan usulan rencana perbaikan kepada pengguna.
-   - Jangan menyentuh file produksi sebelum pengguna menyetujui arah rencana.
+### Tahap A — Analisa & Rencana (jangan ubah kode)
 
-3. **Dokumentasikan ke `PLAN.md` (Cetak Biru Teknis):**
-   - Tuliskan akar masalah & bukti nyata (file dan nomor baris).
-   - Tuliskan spesifikasi solusi teknis (rumus, logika pengganti, atau format payload).
-   - Tuliskan mitigasi risiko dan cara verifikasi/testing.
-   - Pecah solusi menjadi beberapa task kerja yang modular dan terukur.
+1. **Investigasi hemat konteks.** Maksimal 2–3 sub-agent. Baca file target hanya di rentang relevan (`grep` / `read` ±30 baris). Jangan muat utuh `app_gui.html`, `web_server.py`, atau `p3ste_client.py`. Dilarang skrip eksperimen berulang (`probe_v*.py`).
+2. **Tulis ulang `PLAN.md` di root** (tool write menimpa; jangan `del` lewat shell). Isi lama diganti rencana baru. Riwayat ada di `vault/Changelog_dan_Bugfix.md`. Maksimal ~150–200 baris. Wajib: **Goal**, **Akar Masalah & Bukti** (file + baris), **Task berurutan** (file, rentang baris, cara verifikasi), **Mitigasi Risiko**.
+3. **Tulis ulang `PROGRESS.md`.** Checkbox `- [ ] Task N` plus path file dan perintah verifikasi.
+4. **Catat analisa** di paling atas `vault/Changelog_dan_Bugfix.md`: tanggal, gejala, ringkasan akar masalah. Belum tulis solusi.
+5. Parameter ambigu: pilih default paling aman yang sudah dipakai kode. Jangan berhenti menunggu, kecuali risikonya beda besar (data hilang, kredensial, submit ke API KAI). Sebut pilihan itu di `PLAN.md`.
+6. **Berhenti.** Minta konfirmasi user sebelum eksekusi.
 
-4. **Inisialisasi & Pantau via `PROGRESS.md` (Papan Kontrol Kerja):**
-   - Buat daftar tugas berbasis checklist markdown (`- [ ] Task 1...`, `- [ ] Task 2...`).
-   - Perbarui checklist menjadi `[x]` secara bertahap saat setiap task selesai diverifikasi.
-   - Jaga agar `PROGRESS.md` tetap ringkas agar mudah dilacak dan hemat token konteks.
+### Tahap B — Eksekusi (hanya setelah user menyuruh lanjut)
+
+1. Baca `PROGRESS.md` dan hanya task aktif di `PLAN.md`.
+2. Maksimal **2–3 task per giliran**, berurutan:
+   - Baca teks aktual sebelum patch.
+   - Verifikasi: `python -m py_compile <file.py>` untuk Python. Untuk `app_gui.html`, extract blok `<script>` lalu `node --check` (satu script; error parse mematikan seluruh UI, termasuk muat akun).
+   - Ubah `- [ ]` menjadi `- [x]` di `PROGRESS.md` tiap task lulus.
+3. **Berhenti.** Lapor ringkasan, `git diff --stat`, sisa task, dan peringatan jika konteks sesi sudah penuh (sarankan sesi baru).
+
+### Tahap C — Tutup (semua task `[x]`)
+
+1. Lengkapi entri yang sama di `vault/Changelog_dan_Bugfix.md`: solusi, file berubah, hasil verifikasi.
+2. Perbarui `vault/Dashboard.md`. Ubah `vault/Architecture.md` atau `vault/API_Specification.md` hanya jika alur atau endpoint benar-benar berubah.
+3. Lapor `git status --short` dan `git diff --stat`.
+
+## 6. Peta Vault (`vault/`)
+
+Baca hanya bagian yang relevan.
+
+| Berkas | Peran | Baca saat |
+| :--- | :--- | :--- |
+| `vault/Changelog_dan_Bugfix.md` | Log agen: analisa lalu solusi, terbaru di atas | Tahap A dan Tahap C |
+| `vault/Dashboard.md` | Status modul dan isu terbuka | Cek keadaan aplikasi; update saat fitur selesai |
+| `vault/Architecture.md` | GUI `app_gui.html` → `web_server.py:8765` → `p3ste_client.py` → `api.kai.id/p3ste`; plus `checklist_form.py` | Ubah alur server, klien, atau form |
+| `vault/API_Specification.md` | Endpoint KAI yang dipakai klien | Ubah login, checklist, foto, PPKA |
+| `vault/Workflow_and_SOP.md` | SOP lapangan teknisi (bukan SOP agen) | Ubah langkah pakai aplikasi |
+| `vault/Troubleshooting_Guide.md` | Bug lama yang sudah beres (foto, cache, PPKA) | Gejala mirip pernah terjadi |
+| `VAULT.md` | Indeks vault | Tambah atau ganti nama dokumen |
+| `GEMINI.md` | Prinsip coding (bagian 1–4). SOP eksekusi hanya di berkas ini | Jangan duplikasi alur kerja ke sana |
+
+Tidak ada di proyek ini, jangan dibuat: daemon, tunnel Cloudflare, pipeline exe, CUDA/LaMa, spesifikasi durasi dinas PDF.
+
+## 7. Batas Operasi
+
+- Jangan deploy (`vercel`) kecuali user minta.
+- Jangan tulis `accounts.json` atau `session.json` kecuali user minta. Berkas itu kredensial dan token.
+- Jangan kirim simpan/selesai ke API KAI sebagai uji, kecuali user minta dan target WO-nya jelas.
+- Verifikasi cukup `py_compile` dan `node --check`. Tidak ada langkah build biner.
 

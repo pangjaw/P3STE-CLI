@@ -10,10 +10,12 @@ Vault ini dirancang untuk pengembang, teknisi sintelis, dan administrator yang i
 
 | Dokumen | Deskripsi | Tautan |
 | :--- | :--- | :--- |
-| **Arsitektur Sistem** | Gambaran umum arsitektur desktop web app, komponen utama, diagram alur data, dan mekanisme proxy lokal. | [vault/Architecture.md](file:///d:/Dika/Project/P3STE-CLI/vault/Architecture.md) |
-| **Spesifikasi API KAI** | Dokumentasi lengkap endpoint reverse-engineered REST API KAI P3-STE: autentikasi, checklist, foto, PPKA, dan validasi skema. | [vault/API_Specification.md](file:///d:/Dika/Project/P3STE-CLI/vault/API_Specification.md) |
-| **SOP & Workflow Lapangan** | Panduan operasional langkah demi langkah penggunaan aplikasi di lapangan: multi-akun, PNC, auto-fill, foto, konfirmasi PPKA, dan submit final. | [vault/Workflow_and_SOP.md](file:///d:/Dika/Project/P3STE-CLI/vault/Workflow_and_SOP.md) |
-| **Troubleshooting Guide** | Catatan solusi mendalam untuk kendala teknis: socket reset foto resolusi tinggi, anti-cache proxy, skema PPKA, dan persistensi form. | [vault/Troubleshooting_Guide.md](file:///d:/Dika/Project/P3STE-CLI/vault/Troubleshooting_Guide.md) |
+| **Dashboard** | Status modul dan isu terbuka. | [vault/Dashboard.md](vault/Dashboard.md) |
+| **Changelog & Bugfix** | Log agen. Analisa di tahap rencana, solusi setelah eksekusi. | [vault/Changelog_dan_Bugfix.md](vault/Changelog_dan_Bugfix.md) |
+| **Arsitektur Sistem** | GUI, server lokal 8765, klien KAI, form Excel. | [vault/Architecture.md](vault/Architecture.md) |
+| **Spesifikasi API KAI** | Endpoint yang dipakai klien: auth, checklist, foto, PPKA. | [vault/API_Specification.md](vault/API_Specification.md) |
+| **SOP & Workflow Lapangan** | Cara pakai di lapangan: akun, PNC, isi form, foto, submit. | [vault/Workflow_and_SOP.md](vault/Workflow_and_SOP.md) |
+| **Troubleshooting Guide** | Bug lama yang sudah beres: foto besar, cache, PPKA, form. | [vault/Troubleshooting_Guide.md](vault/Troubleshooting_Guide.md) |
 
 ---
 
@@ -31,4 +33,4 @@ Vault ini dirancang untuk pengembang, teknisi sintelis, dan administrator yang i
 
 ---
 
-*Terakhir diperbarui: 7 November 2026 • Resor Sintelis 1.1 BOO*
+*Terakhir diperbarui: 19 November 2026 • Resor Sintelis 1.21 BOO*
