@@ -3043,12 +3043,15 @@
       const allFilledPhotos = Object.values(assetPhotosState);
       const isGlobalPhoto = photoUploadMode === 'global';
       const imagesPayload = allFilledPhotos
-        .filter(p => isGlobalPhoto ? (p.slotFuncloc === 'GLOBAL' || p.funcloc === null || p.funcloc === 'GLOBAL') : (p.slotFuncloc !== 'GLOBAL'))
         .map(p => ({
-          funcloc: isGlobalPhoto ? null : (p.funcloc || (p.slotFuncloc !== 'GLOBAL' ? p.slotFuncloc : null)),
+          funcloc: (isGlobalPhoto || p.funcloc === 'GLOBAL' || !p.funcloc) ? null : (p.funcloc || p.slotFuncloc),
           progress: p.progress,
           image: p.source === 'local' ? p.b64 : (p.rawUrl || p.url)
         }));
+      log(`[FOTO] Mengirim ${imagesPayload.length} foto (${allFilledPhotos.length} lokal) ke server.`);
+      if (allFilledPhotos.length > 0 && imagesPayload.length === 0) {
+        log('[FOTO][PERINGATAN] 0 foto dikirim padahal ada foto lokal — periksa state foto.');
+      }
 
       log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI KE KARES' : 'DRAFT'}) : ${itemsPayload.length} butir form, ${imagesPayload.length} total foto dokumentasi ...`);
       try {
@@ -3079,7 +3082,9 @@
             });
             renderAssetPhotoGrid();
           }
-          if (isFinal) {
+          if (allFilledPhotos.length > 0 && imagesPayload.length === 0) {
+            alert(`[PERINGATAN] Lembar tersimpan, tetapi 0 dari ${allFilledPhotos.length} foto lokal dikirim. Cek console.`);
+          } else if (isFinal) {
             alert(`BERHASIL!\nLembar Perawatan WO #${activeHid} telah dikirim final ke Kares.\nWaktu pekerjaan & personil telah tercatat.`);
             closeFinalConfirmationModal();
             clearWOCacheForAccount();

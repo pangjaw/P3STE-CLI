@@ -2,7 +2,97 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
-## 2026-11-20 — waktu pekerjaan diminta ikut jumlah FUNCLOC, bukan jumlah foto (TAHAP A)
+## 2026-11-20 — login "Failed to fetch" (server lokal + KAI lambat) (SELESAI)
+
+Gejala:
+- Klik akun (NIPP 72347) di GUI -> log "Beralih ke akun..." lalu "[!] Error: Failed to fetch".
+- Server lokal hidup (`GET /api/status` -> 200); bukan server mati.
+
+Akar masalah (bukti langsung, 2026-11-20 malam):
+- KAI sangat lambat: `GET https://api.kai.id/p3ste/get-banner` connect 0,07s, total 25,7s.
+- `client.login()` memakai `timeout=15` (`p3ste_client.py:194`) -> `requests` Timeout/ConnectionError.
+- Tidak ada penangan exception di `/api/accounts/switch` (`web_server.py:490`), `/api/login`, `/api/accounts/save`; `do_POST` tidak punya try/except global.
+- Exception -> `BaseHTTPRequestHandler` menutup koneksi tanpa respons -> browser "Failed to fetch".
+  Tereproduksi: `curl -X POST /api/accounts/switch` -> exit 52 "Empty reply from server".
+
+Solusi:
+- Task 1: `p3ste_client.py` `login()` dibungkus try/except -> `(False, "KAI tidak merespons (timeout/koneksi): ...")`; timeout 15->30s.
+- Task 2: `web_server.py` `do_POST` dibungkus try/except global -> JSON 500 terbaca GUI.
+- Task 3: reproduksi ulang setelah restart server harus balas JSON 500 pesan jelas (bukan empty reply).
+- Task 4: Tahap C + commit.
+
+Verifikasi:
+- `python -m py_compile p3ste_client.py` OK.
+- `python -m py_compile web_server.py` OK.
+- Server harus direstart oleh user agar kode baru aktif; login sukses baru terjadi saat KAI pulih.
+
+Catatan: perubahan plan foto (app_gui.html, web_server.py) tetap uncommitted sebelumnya; ikut commit terpisah.
+
+---
+
+## 2026-11-20 — login web app "Failed to fetch" (TAHAP A)
+
+Gejala:
+- Klik akun (NIPP 72347) → log "Beralih ke akun NIPP: 72347 ..." lalu
+  "[!] Error: Failed to fetch". Server lokal tetap hidup (`/api/status` 200).
+
+Akar masalah (bukti langsung):
+- KAI sangat lambat: `GET /p3ste/get-banner` connect 0,07s tapi total 25,7s.
+- `client.login()` (`p3ste_client.py:194`, timeout=15, tanpa try/except) melempar
+  exception saat KAI >15s / koneksi reset / error transport.
+- `/api/accounts/switch` (`web_server.py:490`), `/api/login` (`:478`),
+  `/api/accounts/save` (`:525`) memanggil `client.login` tanpa try/except;
+  `do_POST` juga tanpa guard global → koneksi ditutup tanpa respons.
+- Tereproduksi: `curl -X POST /api/accounts/switch` → exit 52 "Empty reply from
+  server" — mekanisme persis "Failed to fetch" di browser.
+- Bukan penyebab: hasil plan foto (diff hanya `web_server.py:596-598` jalur
+  save-checklist, tidak menyentuh login).
+
+Rencana: 4 task di `PLAN.md` — try/except di `login()` (+timeout 30s), guard
+global `do_POST`, reproduksi ulang, Tahap C (commit plan foto terpisah).
+Menunggu konfirmasi user.
+
+
+## 2026-11-20 — foto terunggah di web app tidak tersimpan ke server (SELESAI)
+
+Gejala:
+- WO 3813/KP.401/XI/D.1/OSV/2026 (HID 947196): 3 foto diunggah di web app, tidak muncul
+  di app mobile. GUI menampilkan "3 Foto Lokal / Tersimpan di Server: 0 Foto".
+
+Akar masalah (3 subagent + bukti `GET /api/wo-detail`):
+- `image_kegiatan` server = 0, tapi `order_confirmation` (18:00-18:15, INB10529) dan
+  status `process` tersimpan → request simpan sukses, payload foto-nya kosong.
+- Filter mode-mismatch `app_gui.html:3046`: foto lokal tanpa `slotFuncloc`
+  (picker ~2565, folder ~2639); mode `global` saat simpan membuang foto ber-funcloc
+  riil → `imagesPayload` = 0. GUI hanya menandai foto "tersimpan" bila
+  `imagesPayload.length > 0` (3074-3089) → cocok dengan gejala.
+- KAI tidak bersalah: 3 foto `funcloc: null` WO 947188 (3811, seri sama)
+  tersimpan → KAI menerima null-funcloc.
+- Kebocoran sekunder: `web_server.py:596-604` re-fetch non-200 meloloskan URL sebagai
+  `image` (KAI butuh base64) — foto pasti dibuang.
+
+Solusi (`app_gui.html` + `web_server.py`; `p3ste_client.py`/`cli.py` tidak disentuh):
+- Task 1: `imagesPayload` dibangun tanpa filter pembuang; funcloc diremap:
+  mode `global` ATAU funcloc `'GLOBAL'`/kosong → `null`; selain itu funcloc riil
+  (`p.funcloc || p.slotFuncloc`). Ditambah log jumlah foto terkirim.
+- Task 2: re-fetch URL foto non-200 → `continue` (skip), tidak meloloskan URL sebagai `image`.
+- Task 3: laporan jujur pasca-simpan — alert peringatan bila 0 foto dikirim padahal
+  ada foto lokal; status sukses tidak lagi menutupi kegagalan.
+- Task 4: uji non-invasif — 3 foto dummy → 3 entri payload, semua funcloc null (global mode).
+
+Verifikasi:
+- Extract blok `<script>` tunggal → `node --check` exit 0.
+- `python -m py_compile web_server.py` exit 0.
+- Simulasi node: 3 foto dummy → 3 entri, funcloc benar (null) → lulus.
+- Kirim nyata ke KAI hanya atas izin user dengan WO target jelas (belum dilakukan).
+
+Catatan: `slotFuncloc` masih tidak diset di picker/folder; remap menangani via `p.funcloc`.
+Foto yang ditambah di kartu per-aset dengan funcloc riil tetap terkirim dengan funcloc riil
+pada mode `per_asset`.
+
+---
+
+## 2026-11-20 — waktu pekerjaan diminta ikut jumlah FUNCLOC, bukan jumlah foto (SELESAI)
 
 Permintaan:
 - Sistem waktu pekerjaan tidak boleh mengikuti jumlah foto, melainkan jumlah FUNCLOC.

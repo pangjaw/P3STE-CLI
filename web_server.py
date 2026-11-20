@@ -466,198 +466,207 @@ class P3SteHandler(BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_POST(self):
-        path, qs = self.resolve_request_path()
-        length = int(self.headers.get('Content-Length', 0))
-        body = self.rfile.read(length)
-        data = json.loads(body.decode('utf-8')) if body else {}
+        try:
+            path, qs = self.resolve_request_path()
+            length = int(self.headers.get('Content-Length', 0))
+            body = self.rfile.read(length)
+            data = json.loads(body.decode('utf-8')) if body else {}
 
-        # 1. API Login
-        if path == '/api/login':
-            nipp = data.get('nipp')
-            pwd = data.get('password')
-            ok, msg = client.login(nipp, pwd)
-            self.send_json({'success': ok, 'message': msg, 'user': client.user_data})
+            # 1. API Login
+            if path == '/api/login':
+                nipp = data.get('nipp')
+                pwd = data.get('password')
+                ok, msg = client.login(nipp, pwd)
+                self.send_json({'success': ok, 'message': msg, 'user': client.user_data})
 
-        # 1b. API Switch Account
-        elif path == '/api/accounts/switch':
-            global session_chosen
-            target_nipp = str(data.get("nipp", "")).strip()
-            accs = load_accounts()
-            target = next((a for a in accs.get("accounts", []) if str(a.get("nipp")) == target_nipp), None)
-            if not target:
-                self.send_json({"status": 404, "message": f"Akun NIPP {target_nipp} tidak ditemukan di sistem."}, status=404)
-                return
-            ok, msg = client.login(target["nipp"], target["password"])
-            if ok:
-                session_chosen = True
-                accs["active_nipp"] = target["nipp"]
-                if client.user_data and client.user_data.get("nama"):
-                    target["name"] = client.user_data.get("nama")
+            # 1b. API Switch Account
+            elif path == '/api/accounts/switch':
+                global session_chosen
+                target_nipp = str(data.get("nipp", "")).strip()
+                accs = load_accounts()
+                target = next((a for a in accs.get("accounts", []) if str(a.get("nipp")) == target_nipp), None)
+                if not target:
+                    self.send_json({"status": 404, "message": f"Akun NIPP {target_nipp} tidak ditemukan di sistem."}, status=404)
+                    return
+                ok, msg = client.login(target["nipp"], target["password"])
+                if ok:
+                    session_chosen = True
+                    accs["active_nipp"] = target["nipp"]
+                    if client.user_data and client.user_data.get("nama"):
+                        target["name"] = client.user_data.get("nama")
+                    save_accounts(accs)
+                    self.send_json({
+                        "status": 200,
+                        "message": f"Berhasil beralih ke akun {target.get('name')} (NIPP: {target['nipp']}).",
+                        "user": client.user_data,
+                        "active_nipp": target["nipp"],
+                        "session_chosen": True
+                    })
+                else:
+                    self.send_json({"status": 400, "message": f"Gagal login ke server KAI: {msg}"}, status=400)
+
+            # 1c. API Save / Add / Edit Account
+            elif path == '/api/accounts/save':
+                nipp = str(data.get("nipp", "")).strip()
+                pwd = str(data.get("password", "")).strip()
+                accs = load_accounts()
+                accounts_list = accs.get("accounts", [])
+                existing = next((a for a in accounts_list if str(a.get("nipp")) == nipp), None)
+            
+                # Jika edit (NIPP ada) dan password kosong, pakai password tersimpan
+                if existing and not pwd:
+                    pwd = existing.get("password", "")
+            
+                if not nipp or not pwd:
+                    self.send_json({"status": 400, "message": "NIPP dan Password wajib diisi."}, status=400)
+                    return
+            
+                # Verifikasi langsung kredensial ke server KAI
+                test_c = P3SteClient()
+                ok, msg = test_c.login(nipp, pwd)
+                if not ok:
+                    self.send_json({"status": 400, "message": f"Kredensial tidak valid di server KAI: {msg}"}, status=400)
+                    return
+            
+                u_name = test_c.user_data.get("nama") if test_c.user_data else (data.get("name") or "TEKNISI")
+                u_role = test_c.user_data.get("role") if test_c.user_data else "PNC"
+            
+                if existing:
+                    existing["password"] = pwd
+                    existing["name"] = u_name
+                    existing["role"] = u_role
+                else:
+                    accounts_list.append({
+                        "nipp": nipp,
+                        "password": pwd,
+                        "name": u_name,
+                        "role": u_role
+                    })
+                accs["accounts"] = accounts_list
                 save_accounts(accs)
                 self.send_json({
                     "status": 200,
-                    "message": f"Berhasil beralih ke akun {target.get('name')} (NIPP: {target['nipp']}).",
-                    "user": client.user_data,
-                    "active_nipp": target["nipp"],
-                    "session_chosen": True
+                    "message": f"Akun {u_name} ({nipp}) berhasil disimpan & diverifikasi oleh server KAI.",
+                    "account": {"nipp": nipp, "name": u_name, "role": u_role}
                 })
-            else:
-                self.send_json({"status": 400, "message": f"Gagal login ke server KAI: {msg}"}, status=400)
 
-        # 1c. API Save / Add / Edit Account
-        elif path == '/api/accounts/save':
-            nipp = str(data.get("nipp", "")).strip()
-            pwd = str(data.get("password", "")).strip()
-            accs = load_accounts()
-            accounts_list = accs.get("accounts", [])
-            existing = next((a for a in accounts_list if str(a.get("nipp")) == nipp), None)
+            # 1d. API Delete Account
+            elif path == '/api/accounts/delete':
+                del_nipp = str(data.get("nipp", "")).strip()
+                accs = load_accounts()
+                accounts_list = accs.get("accounts", [])
+                if len(accounts_list) <= 1:
+                    self.send_json({"status": 400, "message": "Minimal harus ada 1 akun tersimpan."}, status=400)
+                    return
             
-            # Jika edit (NIPP ada) dan password kosong, pakai password tersimpan
-            if existing and not pwd:
-                pwd = existing.get("password", "")
+                accs["accounts"] = [a for a in accounts_list if str(a.get("nipp")) != del_nipp]
+                if str(accs.get("active_nipp")) == del_nipp:
+                    new_active = accs["accounts"][0]
+                    accs["active_nipp"] = new_active["nipp"]
+                    client.login(new_active["nipp"], new_active["password"])
             
-            if not nipp or not pwd:
-                self.send_json({"status": 400, "message": "NIPP dan Password wajib diisi."}, status=400)
-                return
-            
-            # Verifikasi langsung kredensial ke server KAI
-            test_c = P3SteClient()
-            ok, msg = test_c.login(nipp, pwd)
-            if not ok:
-                self.send_json({"status": 400, "message": f"Kredensial tidak valid di server KAI: {msg}"}, status=400)
-                return
-            
-            u_name = test_c.user_data.get("nama") if test_c.user_data else (data.get("name") or "TEKNISI")
-            u_role = test_c.user_data.get("role") if test_c.user_data else "PNC"
-            
-            if existing:
-                existing["password"] = pwd
-                existing["name"] = u_name
-                existing["role"] = u_role
-            else:
-                accounts_list.append({
-                    "nipp": nipp,
-                    "password": pwd,
-                    "name": u_name,
-                    "role": u_role
-                })
-            accs["accounts"] = accounts_list
-            save_accounts(accs)
-            self.send_json({
-                "status": 200,
-                "message": f"Akun {u_name} ({nipp}) berhasil disimpan & diverifikasi oleh server KAI.",
-                "account": {"nipp": nipp, "name": u_name, "role": u_role}
-            })
+                save_accounts(accs)
+                self.send_json({"status": 200, "message": f"Akun NIPP {del_nipp} berhasil dihapus."})
 
-        # 1d. API Delete Account
-        elif path == '/api/accounts/delete':
-            del_nipp = str(data.get("nipp", "")).strip()
-            accs = load_accounts()
-            accounts_list = accs.get("accounts", [])
-            if len(accounts_list) <= 1:
-                self.send_json({"status": 400, "message": "Minimal harus ada 1 akun tersimpan."}, status=400)
-                return
-            
-            accs["accounts"] = [a for a in accounts_list if str(a.get("nipp")) != del_nipp]
-            if str(accs.get("active_nipp")) == del_nipp:
-                new_active = accs["accounts"][0]
-                accs["active_nipp"] = new_active["nipp"]
-                client.login(new_active["nipp"], new_active["password"])
-            
-            save_accounts(accs)
-            self.send_json({"status": 200, "message": f"Akun NIPP {del_nipp} berhasil dihapus."})
-
-        # 2. API Save Checklist
-        elif path == '/api/save-checklist':
-            hid = data.get('hid')
-            items = data.get('items', [])
-            evaluation = data.get('evaluation')
-            order_conf = data.get('order_confirmation')
-            ppka = data.get('ppka')
-            pnc = data.get('pnc', [])
-            user_nipp = str(client.user_data.get('nipp') or '72347') if client.user_data else '72347'
-            if not pnc:
-                pnc = [user_nipp]
-            elif user_nipp not in pnc:
-                pnc.insert(0, user_nipp)
-            submit_date = data.get('submit_date')
-            base_date = data.get('base_date', '2026-10-20')
-            wo_title = data.get('wo_title', f'WO #{hid}')
-            latitude = data.get('latitude', '-6.597140')
-            longitude = data.get('longitude', '106.790510')
-            images = data.get('images')
-            formatted_images = None
-            if images is not None and isinstance(images, list):
-                formatted_images = []
-                for img_obj in images:
-                    raw_b64 = img_obj.get('image', '')
-                    if raw_b64.startswith('http://') or raw_b64.startswith('https://'):
-                        try:
-                            f_res = client.request_with_retry('GET', raw_b64, timeout=20)
-                            if f_res.status_code == 200:
-                                raw_b64 = base64.b64encode(f_res.content).decode('utf-8')
-                        except Exception:
-                            continue
-                    elif ',' in raw_b64:
-                        raw_b64 = raw_b64.split(',', 1)[1]
+            # 2. API Save Checklist
+            elif path == '/api/save-checklist':
+                hid = data.get('hid')
+                items = data.get('items', [])
+                evaluation = data.get('evaluation')
+                order_conf = data.get('order_confirmation')
+                ppka = data.get('ppka')
+                pnc = data.get('pnc', [])
+                user_nipp = str(client.user_data.get('nipp') or '72347') if client.user_data else '72347'
+                if not pnc:
+                    pnc = [user_nipp]
+                elif user_nipp not in pnc:
+                    pnc.insert(0, user_nipp)
+                submit_date = data.get('submit_date')
+                base_date = data.get('base_date', '2026-10-20')
+                wo_title = data.get('wo_title', f'WO #{hid}')
+                latitude = data.get('latitude', '-6.597140')
+                longitude = data.get('longitude', '106.790510')
+                images = data.get('images')
+                formatted_images = None
+                if images is not None and isinstance(images, list):
+                    formatted_images = []
+                    for img_obj in images:
+                        raw_b64 = img_obj.get('image', '')
+                        if raw_b64.startswith('http://') or raw_b64.startswith('https://'):
+                            try:
+                                f_res = client.request_with_retry('GET', raw_b64, timeout=20)
+                                if f_res.status_code == 200:
+                                    raw_b64 = base64.b64encode(f_res.content).decode('utf-8')
+                                else:
+                                    continue
+                            except Exception:
+                                continue
+                        elif ',' in raw_b64:
+                            raw_b64 = raw_b64.split(',', 1)[1]
                     
-                    if raw_b64:
-                        formatted_images.append({
-                            'funcloc': img_obj.get('funcloc'),
-                            'progress': int(img_obj.get('progress', 0)),
-                            'image': raw_b64
-                        })
+                        if raw_b64:
+                            formatted_images.append({
+                                'funcloc': img_obj.get('funcloc'),
+                                'progress': int(img_obj.get('progress', 0)),
+                                'image': raw_b64
+                            })
 
+                try:
+                    res = client.save_checklist(
+                        checklist_header_id=hid,
+                        checklist_items=items,
+                        evaluation=evaluation,
+                        order_confirmation=order_conf,
+                        ppka=ppka,
+                        pnc=pnc,
+                        submit_date=submit_date,
+                        latitude=latitude,
+                        longitude=longitude,
+                        image_kegiatan=formatted_images
+                    )
+                    if res.get('status') == 200 and order_conf:
+                        save_daily_schedule(base_date, hid, wo_title, order_conf)
+                    self.send_json(res)
+                except Exception as e:
+                    self.send_json({'status': 500, 'message': str(e)}, status=500)
+
+            # 3. API Import Excel
+            elif path == '/api/import-excel':
+                file_b64 = data.get('file_data')
+                filename = data.get('filename', 'upload.xlsx')
+                if not file_b64:
+                    self.send_json({'status': 400, 'message': 'file_data required'}, status=400)
+                    return
+                try:
+                    # Decode and save to temp file
+                    if ',' in file_b64:
+                        file_b64 = file_b64.split(',', 1)[1]
+                    file_bytes = base64.b64decode(file_b64)
+                    temp_file = Path(f"_temp_{filename}")
+                    temp_file.write_bytes(file_bytes)
+
+                    parsed_items, skipped, kegiatan_data = checklist_form.import_from_excel(str(temp_file))
+                    if temp_file.exists():
+                        try: os.remove(temp_file)
+                        except Exception: pass
+
+                    self.send_json({
+                        'status': 200,
+                        'message': f'Berhasil membaca {len(parsed_items)} butir dari file Excel ({skipped} baris kosong).',
+                        'items': parsed_items,
+                        'kegiatan': kegiatan_data
+                    })
+                except Exception as e:
+                    self.send_json({'status': 500, 'message': f'Gagal membaca Excel: {str(e)}'}, status=500)
+
+            else:
+                self.send_json({'status': 404, 'message': 'Not Found'}, status=404)
+        except Exception as e:
             try:
-                res = client.save_checklist(
-                    checklist_header_id=hid,
-                    checklist_items=items,
-                    evaluation=evaluation,
-                    order_confirmation=order_conf,
-                    ppka=ppka,
-                    pnc=pnc,
-                    submit_date=submit_date,
-                    latitude=latitude,
-                    longitude=longitude,
-                    image_kegiatan=formatted_images
-                )
-                if res.get('status') == 200 and order_conf:
-                    save_daily_schedule(base_date, hid, wo_title, order_conf)
-                self.send_json(res)
-            except Exception as e:
                 self.send_json({'status': 500, 'message': str(e)}, status=500)
+            except Exception:
+                pass
 
-        # 3. API Import Excel
-        elif path == '/api/import-excel':
-            file_b64 = data.get('file_data')
-            filename = data.get('filename', 'upload.xlsx')
-            if not file_b64:
-                self.send_json({'status': 400, 'message': 'file_data required'}, status=400)
-                return
-            try:
-                # Decode and save to temp file
-                if ',' in file_b64:
-                    file_b64 = file_b64.split(',', 1)[1]
-                file_bytes = base64.b64decode(file_b64)
-                temp_file = Path(f"_temp_{filename}")
-                temp_file.write_bytes(file_bytes)
-
-                parsed_items, skipped, kegiatan_data = checklist_form.import_from_excel(str(temp_file))
-                if temp_file.exists():
-                    try: os.remove(temp_file)
-                    except Exception: pass
-
-                self.send_json({
-                    'status': 200,
-                    'message': f'Berhasil membaca {len(parsed_items)} butir dari file Excel ({skipped} baris kosong).',
-                    'items': parsed_items,
-                    'kegiatan': kegiatan_data
-                })
-            except Exception as e:
-                self.send_json({'status': 500, 'message': f'Gagal membaca Excel: {str(e)}'}, status=500)
-
-        else:
-            self.send_json({'status': 404, 'message': 'Not Found'}, status=404)
 
 def run_server():
     server = ThreadingHTTPServer(('127.0.0.1', PORT), P3SteHandler)

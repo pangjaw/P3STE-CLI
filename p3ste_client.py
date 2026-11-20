@@ -191,8 +191,11 @@ class P3SteClient:
             "nipp": str(nipp).strip(),
             "password": str(password).strip()
         }
-        resp = self.request_with_retry("POST", url, json=payload, timeout=15)
-        res_json = resp.json()
+        try:
+            resp = self.request_with_retry("POST", url, json=payload, timeout=30)
+            res_json = resp.json()
+        except Exception as e:
+            return False, f"KAI tidak merespons (timeout/koneksi): {e}"
 
         if resp.status_code == 200 and res_json.get("status") == 200:
             content = res_json.get("content", {})
