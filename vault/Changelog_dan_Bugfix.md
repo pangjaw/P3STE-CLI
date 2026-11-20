@@ -2,6 +2,71 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
+## 2026-11-20 — waktu pekerjaan diminta ikut jumlah FUNCLOC, bukan jumlah foto (TAHAP A)
+
+Permintaan:
+- Sistem waktu pekerjaan tidak boleh mengikuti jumlah foto, melainkan jumlah FUNCLOC.
+
+Gejala (dikonfirmasi user):
+- WO selain SERAT OPTIK, AXC, SINYAL, WESEL (contoh: PDSE) hanya mendapat 1 slot waktu
+  padahal detail WO punya banyak funcloc (PDSE BOO = 7 funcloc).
+
+Akar masalah (3 subagent + verifikasi kode):
+- `app_gui.html:1993-2007` `getUniqueFunclocs()` hanya membaca `currentItems[].funcloc`.
+  Item WO global (PDSE dll.) `funcloc: null` → fallback `'ASET-1'` → `calculateWorkSchedule()`
+  menghasilkan 1 slot. Daftar funcloc lengkap sudah ada di `activeDetail.funcloc`
+  (dari `/api/wo-detail`, `web_server.py:247-260`) dan dipakai `getActiveAssetList()`
+  untuk foto (baris 2214-2234), tapi tidak oleh jadwal waktu.
+- CLI sudah benar: `cli.py:160-171` prioritaskan `raw_funclocs` dari `get_checklist_detail`.
+- Foto tidak memengaruhi waktu di jalur mana pun (tidak ada `foto_count`).
+
+Rencana: tambah fallback `activeDetail.funcloc` di `getUniqueFunclocs()` (1 file,
+`app_gui.html`), cek manual GUI oleh user, lalu Tahap C.
+
+Eksekusi (update):
+- Task 1 (fallback `getUniqueFunclocs()`) dieksekusi agent lain, benar. Uji WO 3811:
+  `GET /api/wo-detail?hid=3811` → `detail.funcloc` = 5 funcloc, `items` = [].
+- Sisa bug tampilan ditemukan: `updateWorkTimeSummary()` baris 2076 memaksa
+  `assetCount = 0` saat `currentItems` kosong, baris 2098/2106 menampilkan
+  fallback `|| 1` → "15 Menit (1 Aset)". Payload simpan sudah benar (5 slot dari
+  `calculateWorkSchedule`); murni tampilan.
+- Task 1B (revisi): perbaiki 2076/2098/2106. Menunggu agent eksekutor.
+
+Update kedua (WO uji dikoreksi user):
+- WO yang benar = 3811/KP.401/XI/D.1/OSV/2026 (PDSE BOGOR), **Header ID 947188**
+  (bukan hid 3811). Task 1 & 1B dieksekusi agent lain dan terverifikasi benar,
+  TAPI belum memadai untuk WO PDSE.
+- Bukti `GET /api/wo-detail?hid=947188`: `detail.funcloc` = 4 funcloc
+  (INB10512/10513/10546/10547), `order_confirmation` server KAI = 4 baris,
+  `items` = 39 butir SEMUA berlabel funcloc pertama (INB10512).
+- Akar masalah final: `checklist_form.py:30-39` mewariskan `funcloc_list[0]` ke semua
+  item tanpa funcloc (konten KAI PDSE diorganisir per kategori, bukan per aset) →
+  `getUniqueFunclocs()` dari item menghasilkan 1 aset; fallback Task 1 tidak jalan
+  karena daftar item tidak kosong.
+- Task 1C (revisi 3): balik prioritas `getUniqueFunclocs()` — `activeDetail.funcloc`
+  jadi sumber utama, item jadi fallback. DIEKSEKUSI & DIVERIFIKASI (WO 947188).
+
+Solusi (file `app_gui.html` saja; `p3ste_client.py`, `cli.py`, `web_server.py`, `checklist_form.py` tidak diubah):
+- Task 1: `getUniqueFunclocs()` fallback ke `activeDetail.funcloc` saat daftar item kosong.
+- Task 1B: `updateWorkTimeSummary()` — `assetCount = funclocs.length`; `totalMinutes = assetCount * durVal`;
+  tampilan `${totalMinutes} Menit (${assetCount} Aset)` (hapus `|| 1`).
+- Task 1C: prioritas dibalik — `activeDetail.funcloc` (daftar resmi server KAI) jadi sumber UTAMA;
+  `currentItems[].funcloc` hanya fallback; `'ASET-1'` fallback terakhir. Alasan: item WO PDSE
+  semuanya berlabel funcloc pertama karena `checklist_form.py:30-39` mewariskan
+  `funcloc_list[0]` ke item tanpa funcloc (konten KAI PDSE per kategori, bukan per aset).
+
+Verifikasi:
+- Extract blok `<script>` tunggal dari `app_gui.html` → `node --check` exit 0.
+- WO 947188 (PDSE BOGOR, hid 947188): detail.funcloc = 4 funcloc (INB10512/10513/10546/10547),
+  order_confirmation server KAI = 4 baris → GUI (setelah F5) menampilkan badge "4 Aset",
+  "60 Menit (4 Aset)", range 07:00-08:03. Payload simpan tetap 4 slot dari `calculateWorkSchedule()`.
+- Regresi: WO Wesel/AXC (928664, 941543, 936790) tampil per aset, tidak berubah.
+- CLI tidak disentuh: `cli.py:160-171` memakai `raw_funclocs` dari detail WO → 947188 = 4 slot.
+
+Catatan potensi isu terpisah (tidak ditangani): label `funcloc` pada `checklist_items`
+payload simpan mengikuti warisan `funcloc_list[0]` di `checklist_form.py:30-39`; di luar lingkup
+permintaan ini (waktu pekerjaan sudah benar via `activeDetail.funcloc`).
+
 ## 2026-11-19 — evaluasi web app tidak muncul di P3STE mobile (PENDING)
 
 Status: ditunda user. Uji 4 varian payload di HID 941543 (`tipe_form`, `"Baik"`, objek `evaluation`, `tipe_kegiatan: 1`): semua `200 Success`, `result` tetap `null`. Data lain utuh. Lanjut bila payload asli app mobile tersedia. Sementara: isi evaluasi via mobile. `app_gui.html:1541` log peringatan bila evaluasi hanya dari cache lokal.

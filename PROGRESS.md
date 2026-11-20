@@ -1,17 +1,18 @@
-# PROGRESS.md
+# PROGRESS.md — 2026-11-20: Waktu WO Global Harus Ikut Jumlah FUNCLOC (REVISI 3)
 
-Sumber: `PLAN.md`. Evaluasi tidak tersimpan di server KAI.
+Rencana: lihat `PLAN.md` (root). Eksekutor: max 2-3 task per giliran, centang tiap task lulus.
 
-- [x] **Task 3** `app_gui.html:1541` — log peringatan bila evaluasi hanya ada di cache lokal (server sudah diutamakan sejak awal)
-  - Verifikasi: `node --check` → exit 0
-- [ ] **Task 1** uji varian payload save di HID 941543 — GAGAL semua
-  - A `tipe_form: 2` → `result=None`
-  - B `result: "Baik"` → `result=None`
-  - C objek `evaluation`/`evaluasi` → `result=None`
-  - D `tipe_kegiatan: 1` → `result=None` (server tetap simpan tk=2)
-  - Semua save balas `200 Success`; PPKA, PNC (3), foto (12) tetap utuh.
-- [ ] **Task 2** `p3ste_client.py:478-533` — diblokir; belum ada varian yang lolos
+- [x] Task 1 — Patch `getUniqueFunclocs()` fallback `activeDetail.funcloc` saat daftar kosong (dieksekusi agent lain; terverifikasi WO hid 3811 = 5 aset. TIDAK cukup untuk WO PDSE — lihat Task 1C).
+- [x] Task 1B — Perbaiki tampilan `updateWorkTimeSummary()` 2076/2098/2106 (dieksekusi agent lain; benar, dipertahankan).
+- [x] Task 1C — Balik prioritas `getUniqueFunclocs()`: `activeDetail.funcloc` jadi sumber utama, item jadi fallback. Kode lengkap ada di PLAN.md. Verifikasi: `node --check` exit 0.
+- [ ] Task 2 — Cek manual GUI oleh user (WAJIB F5 dulu): miqar matriks uji di PLAN.md — minimal W 947188 → "4 Aset"/"60 Menit" + 1 regresi Wesel/Sinyal (928664/941543/936790 tidak boleh berubah); opsional: 939945 & 941551 → "3 Aset".
+- [x] Task 3 — Tahap C: lengkapi entri `vault/Changelog_dan_Bugfix.md` 2026-11-20, perbarui `vault/Dashboard.md` bila perlu, lapor `git status --short` + `git diff --stat`.
 
-## Butuh
-
-Payload asli app mobile saat simpan evaluasi (tangkap via proxy HTTP, mis. HTTP Toolkit/mitmproxy di HP).
+Bukti kunci WO 947188 (2026-11-20, `GET /api/wo-detail?hid=947188`):
+- `detail.funcloc` = 4 funcloc (INB10512, INB10513, INB10546, INB10547).
+- `detail.order_confirmation` server KAI = 4 baris per funcloc tersebut.
+- `items` = 39 butir SEMUA berlabel `funcloc: INB10512` (funcloc pertama) karena
+  `checklist_form.py:30-39` mewariskan `funcloc_list[0]` ke item tanpa funcloc —
+  konten KAI PDSE diorganisir per kategori, bukan per aset.
+- Hasil browser (halaman baru, patch 1+1B aktif): `getUniqueFunclocs()` = ["INB10512"]
+  → badge "1 Aset" — bug terekonfirmasi, Task 1C diperlukan.

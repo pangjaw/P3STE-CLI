@@ -1993,13 +1993,26 @@
     function getUniqueFunclocs() {
       const list = [];
       const seen = new Set();
-      (currentItems || []).forEach(it => {
-        const fl = it.funcloc ? it.funcloc.trim() : '';
-        if (fl && !seen.has(fl)) {
-          seen.add(fl);
-          list.push(fl);
-        }
-      });
+      // Sumber utama: daftar funcloc resmi dari detail WO (server KAI)
+      if (activeDetail.funcloc && Array.isArray(activeDetail.funcloc) && activeDetail.funcloc.length > 0) {
+        activeDetail.funcloc.forEach(f => {
+          const id = typeof f === 'object' ? (f.id || f.funcloc || '') : String(f);
+          if (id && !seen.has(id)) {
+            seen.add(id);
+            list.push(id);
+          }
+        });
+      }
+      // Fallback: funcloc dari butir item (jika detail tidak menyediakan)
+      if (list.length === 0) {
+        (currentItems || []).forEach(it => {
+          const fl = it.funcloc ? it.funcloc.trim() : '';
+          if (fl && !seen.has(fl)) {
+            seen.add(fl);
+            list.push(fl);
+          }
+        });
+      }
       if (list.length === 0) {
         list.push('ASET-1');
       }
@@ -2064,7 +2077,7 @@
 
     function updateWorkTimeSummary() {
       const funclocs = getUniqueFunclocs();
-      const assetCount = (currentItems && currentItems.length > 0) ? funclocs.length : 0;
+      const assetCount = funclocs.length;
       const badge = document.getElementById('wo-asset-count-badge');
       if (badge) badge.innerText = `${assetCount} Aset`;
 
@@ -2086,7 +2099,7 @@
       if (schedule.length > 0) {
         const firstStart = schedule[0].actual_start_date.substring(11, 16);
         const lastEnd = schedule[schedule.length - 1].actual_end_date.substring(11, 16);
-        const totalMinutes = assetCount > 0 ? (assetCount * durVal) : durVal;
+        const totalMinutes = assetCount * durVal;
 
         const elStart = document.getElementById('calc-start-time');
         const elEnd = document.getElementById('calc-end-time');
@@ -2094,7 +2107,7 @@
 
         if (elStart) elStart.innerText = firstStart;
         if (elEnd) elEnd.innerText = lastEnd;
-        if (elTotal) elTotal.innerText = `${totalMinutes} Menit (${assetCount || 1} Aset)`;
+        if (elTotal) elTotal.innerText = `${totalMinutes} Menit (${assetCount} Aset)`;
       }
     }
 
