@@ -183,7 +183,7 @@
         <div class="grid grid-cols-2 gap-2.5">
           <div class="bg-slate-900 border border-slate-700 rounded-xl p-2.5 space-y-1">
             <label class="text-[10px] text-slate-400 font-medium block">Jam Mulai</label>
-            <input type="time" id="work-start-time" value="07:00" onchange="updateWorkTimeSummary()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white font-mono font-bold text-center focus:border-blue-500 outline-none">
+            <input type="time" id="work-start-time" value="06:00" onchange="updateWorkTimeSummary()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white font-mono font-bold text-center focus:border-blue-500 outline-none">
           </div>
           <div class="bg-slate-900 border border-slate-700 rounded-xl p-2.5 space-y-1">
             <label class="text-[10px] text-slate-400 font-medium block">Durasi per Aset</label>
@@ -1574,23 +1574,54 @@
           renderPNCWidget();
         }
 
+        function normalizeWorkDateTime(raw) {
+          if (!raw) return null;
+          let s = String(raw).trim().replace('T', ' ');
+          if (s.endsWith('Z')) s = s.slice(0, -1);
+          const parts = s.split(' ');
+          const datePart = (parts[0] || '').trim();
+          const timePart = (parts[1] || '').trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart) || timePart.length < 5) return null;
+          return { date: datePart, hm: timePart.substring(0, 5) };
+        }
+
         // 3. Sinkronisasi Jam & Tanggal Pengerjaan dari Server jika ada riwayat
-        if (activeDetail.order_confirmation && activeDetail.order_confirmation.length > 0) {
-          const firstOc = activeDetail.order_confirmation.find(oc => oc.actual_start_date);
-          if (firstOc) {
-            const rawStart = firstOc.actual_start_date || '';
-            const datePart = rawStart.split(' ')[0] || '';
-            const timePart = rawStart.split(' ')[1] || '';
-            const hm = timePart.substring(0, 5);
-            if (datePart && document.getElementById('work-date')) {
-              document.getElementById('work-date').value = datePart;
+        let ocList = activeDetail.order_confirmation;
+        if (ocList && !Array.isArray(ocList)) ocList = [ocList];
+        const hasOc = Array.isArray(ocList) && ocList.length > 0 && ocList.some(oc => oc && oc.actual_start_date);
+        if (hasOc) {
+          const candidates = ocList
+            .map(oc => ({ oc, norm: normalizeWorkDateTime(oc && oc.actual_start_date) }))
+            .filter(x => x.norm)
+            .sort((a, b) => (a.norm.date + ' ' + a.norm.hm).localeCompare(b.norm.date + ' ' + b.norm.hm));
+          const firstOc = candidates.length ? candidates[0].oc : null;
+          const firstNorm = candidates.length ? candidates[0].norm : null;
+          if (firstOc && firstNorm) {
+            if (firstNorm.date && document.getElementById('work-date')) {
+              document.getElementById('work-date').value = firstNorm.date;
             }
-            if (hm && document.getElementById('work-start-time')) {
-              document.getElementById('work-start-time').value = hm;
+            if (firstNorm.hm && document.getElementById('work-start-time')) {
+              document.getElementById('work-start-time').value = firstNorm.hm;
             }
             if (firstOc.waktu_pekerjaan && document.getElementById('work-duration-min')) {
               document.getElementById('work-duration-min').value = firstOc.waktu_pekerjaan;
             }
+          }
+        } else if (String(activeDetail.status_checklist || 'new').toLowerCase() === 'new') {
+          // Auto-lanjut: jam mulai = jam selesai WO final terakhir yang disimpan + 1 menit
+          const nipp = (typeof loggedInUserNipp !== 'undefined' && loggedInUserNipp) ? loggedInUserNipp : '72347';
+          const lastEnd = localStorage.getItem('p3ste_last_end_' + nipp);
+          let startVal = '06:00';
+          const normLast = normalizeWorkDateTime(lastEnd);
+          if (normLast) {
+            const h = parseInt(normLast.hm.split(':')[0], 10) || 0;
+            const m = parseInt(normLast.hm.split(':')[1], 10) || 0;
+            let total = h * 60 + m + 1;
+            if (total >= 24 * 60) total = 24 * 60 - 1;
+            startVal = String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+          }
+          if (document.getElementById('work-start-time')) {
+            document.getElementById('work-start-time').value = startVal;
           }
         }
 
@@ -2039,9 +2070,9 @@
     function calculateWorkSchedule(baseDate, startHHMM, durationMinutes) {
       const funclocs = getUniqueFunclocs();
       const dur = parseInt(durationMinutes) || 15;
-      const startParts = (startHHMM || "07:00").split(":");
-      let curHour = parseInt(startParts[0]) || 7;
-      let curMin = parseInt(startParts[1]) || 0;
+      const startParts = (startHHMM || "06:00").split(":");
+      let curHour = Number.isNaN(parseInt(startParts[0], 10)) ? 6 : parseInt(startParts[0], 10);
+      let curMin = Number.isNaN(parseInt(startParts[1], 10)) ? 0 : parseInt(startParts[1], 10);
 
       const workDateInput = document.getElementById('work-date');
       const dateStr = baseDate || (workDateInput ? workDateInput.value : null) || activeDate || new Date().toISOString().split('T')[0];
@@ -2092,7 +2123,7 @@
 
       const startTimeInput = document.getElementById('work-start-time');
       const durInput = document.getElementById('work-duration-min');
-      const startVal = startTimeInput ? startTimeInput.value : '07:00';
+      const startVal = startTimeInput ? startTimeInput.value : '06:00';
       const durVal = durInput ? parseInt(durInput.value) || 15 : 15;
 
       const schedule = calculateWorkSchedule(workDate, startVal, durVal);
@@ -2941,7 +2972,7 @@
       const storedPNC = getStoredSelectedPNC() || [];
       const selectedPNC = Array.from(new Set([loggedInUserNipp || '72347', ...storedPNC]));
       const workDateVal = document.getElementById('work-date')?.value || activeDate || new Date().toISOString().split('T')[0];
-      const startTimeVal = document.getElementById('work-start-time')?.value || '07:00';
+      const startTimeVal = document.getElementById('work-start-time')?.value || '06:00';
       const durationVal = parseInt(document.getElementById('work-duration-min')?.value) || 15;
       const orderConfPayload = calculateWorkSchedule(workDateVal, startTimeVal, durationVal);
 
@@ -3065,7 +3096,7 @@
             ppka: ppkaPayload,
             pnc: selectedPNC,
             order_confirmation: orderConf,
-            submit_date: isFinal ? (lastEndTime || `${workDateVal} 07:15:00`) : null,
+            submit_date: isFinal ? (lastEndTime || `${workDateVal} 06:15:00`) : null,
             base_date: workDateVal,
             wo_title: activeTitle,
             latitude: latSubmit,
@@ -3076,6 +3107,10 @@
         const d = await res.json();
         if (d.status === 200) {
           log(`[🏆] SUKSES! Lembar Perawatan WO #${activeHid} tersimpan di server KAI.`);
+          if (isFinal && lastEndTime) {
+            const _nipp = (typeof loggedInUserNipp !== 'undefined' && loggedInUserNipp) ? loggedInUserNipp : '72347';
+            localStorage.setItem('p3ste_last_end_' + _nipp, lastEndTime);
+          }
           if (imagesPayload.length > 0) {
             allFilledPhotos.forEach(p => {
               p.source = 'server';

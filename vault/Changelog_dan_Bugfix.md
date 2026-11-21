@@ -2,6 +2,53 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
+## 2026-11-21 — jam berubah saat Simpan + auto-lanjut jam (SELESAI)
+
+Gejala:
+- Jam mulai/estimasi selesai berubah sendiri setelah klik Simpan (draft/final).
+- WO yang belum diisi tidak auto-lanjut jam dari WO sebelumnya.
+
+Akar masalah:
+- Writeback setelah re-fetch di `app_gui.html:1577-1595`: OC pertama non-kronologis, OC objek, ISO format, `parseInt(...) || 7` (jam 00 falsy), substring membuang detik.
+- Default jam 07:00; fallback submit_date 07:15:00.
+
+Solusi (file `app_gui.html` saja):
+- Helper `normalizeWorkDateTime()` mendukung `YYYY-MM-DD HH:MM:SS` dan ISO (`T`/`Z`).
+- `order_confirmation` objek -> array; pilih OC paling awal.
+- `parseInt` diganti `Number.isNaN` + default 6; default input/fallback 06:00; submit_date fallback 06:15:00.
+- Save final menulis `localStorage['p3ste_last_end_<nipp>'] = lastEndTime`; draft tidak menulis.
+- Auto-lanjut +1 menit hanya untuk WO `status_checklist === 'new'` tanpa OC; tanpa riwayat -> 06:00.
+- `activeDetail.status_checklist` dipakai sebagai penanda WO kosong.
+
+Verifikasi:
+- `node --check` blok `<script>` exit 0.
+- Logika: WO A final 06:00-06:45 -> WO B (new) jam mulai 06:46; WO A dibuka ulang tetap 06:00.
+- `00:30` tidak dinormalisasi ke 07:00.
+
+Catatan: CLI default tetap 07:00 (tidak diubah) agar diff kecil.
+
+---
+
+## 2026-11-21 — jam berubah setelah klik Simpan + rencana auto-lanjut jam (TAHAP A)
+
+Gejala:
+- Jam mulai / estimasi selesai berubah setelah klik Simpan (draft maupun final).
+- Permintaan fitur: WO yang belum diisi otomatis mulai = jam selesai WO terakhir disimpan + 1 detik.
+
+Akar masalah (bukti, 3 sub-agent):
+- Server tidak mengubah jam: `web_server.py:615-628` dan `p3ste_client.py:538-549` meneruskan `order_confirmation`/`submit_date` verbatim. Satu-satunya fallback `datetime.now()` (`p3ste_client.py:474-479`) saat OC kosong.
+- Perubahan terjadi di GUI setelah re-fetch: `app_gui.html:3091-3095` → `1470-1477` → `1577-1595` menimpa `#work-start-time` dengan `firstOc.actual_start_date`.
+  - `find(oc => oc.actual_start_date)` ambil baris pertama non-null, bukan yang paling awal.
+  - `1591-1593` juga menimpa `#work-duration-min` dengan `firstOc.waktu_pekerjaan` → estimasi selesai `2101` ikut bergeser.
+- Bug tambahan: `2043` `parseInt(hour) || 7` (jam `00:xx` → `07:00`); `2053`/`2060` detik dipaksa `:00`; `1582-1586` gagal parse format ISO (`T`/`Z`); `1578` blok dilewati bila `order_confirmation` berbentuk objek (bukan array).
+- Fitur auto-lanjut: `selectWO` (`1431-1440`) tidak reset `#work-start-time`; prefill hanya untuk WO yang punya OC. Belum ada penyimpanan "jam selesai terakhir" (`localStorage` dipakai untuk WO pages/PPKA/kegiatan/PNC/akun saja). Penanda kosong yang andal: `status_checklist === 'new'` — draft sudah punya OC dan sudah menulis `daily_schedule.json`.
+
+Keputusan user (2026-11-21): jeda auto-lanjut **+1 menit**, acuan **WO final terakhir disimpan**, default jam mulai WO kosong **06:00**.
+
+Rencana: lihat `PLAN.md` (6 task) dan `PROGRESS.md`. Belum ada kode diubah.
+
+---
+
 ## 2026-11-20 — login "Failed to fetch" (server lokal + KAI lambat) (SELESAI)
 
 Gejala:
