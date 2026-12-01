@@ -1125,10 +1125,11 @@
     const WO_PAGE_SIZE = 25;
     const WO_CACHE_PREFIX = 'p3ste_wo_pages_v1_';
     const WO_CACHE_TTL_MS = 3 * 60 * 1000;
-    const WO_PREFETCH_MAX_PAGES = 15;
+    const WO_PREFETCH_MAX_PAGES = 1;
     let currentAbortController = null;
     let prefetchAbortController = null;
     let woLoadGeneration = 0;
+    const woDetailCache = new Map(); // hid -> { ts, data }, TTL WO_CACHE_TTL_MS
 
     function getWOCacheKey(status, type, dateVal) {
       const nipp = loggedInUserNipp || 'default';
@@ -1172,6 +1173,7 @@
     }
 
     function clearWOCacheForAccount() {
+      woDetailCache.clear();
       try {
         const prefix = `${WO_CACHE_PREFIX}${loggedInUserNipp || 'default'}_`;
         const toDelete = [];
@@ -1343,10 +1345,11 @@
       prefetchAbortController = new AbortController();
       const signal = prefetchAbortController.signal;
 
-      const maxTarget = Math.min(totalPagesCount, Math.max(WO_PREFETCH_MAX_PAGES, startPage + 3));
+      const maxTarget = Math.min(totalPagesCount, startPage + WO_PREFETCH_MAX_PAGES);
+      const prefetchStart = startPage + 1;
       const now = Date.now();
 
-      for (let p = 1; p <= maxTarget; p++) {
+      for (let p = prefetchStart; p <= maxTarget; p++) {
         if (genId !== woLoadGeneration || signal.aborted) return;
         const cache = readWOCache(cacheKey);
         const entry = cache?.pages?.[String(p)];
@@ -1467,12 +1470,23 @@
     let localPhotos = [];
     let serverPhotos = [];
 
-    async function loadActiveWODetail(hid) {
+    async function loadActiveWODetail(hid, forceRefresh = false) {
       const tbody = document.getElementById('checklist-body');
+      const cached = woDetailCache.get(String(hid));
+      const now = Date.now();
+      if (!forceRefresh && cached && (now - cached.ts < WO_CACHE_TTL_MS)) {
+        currentItems = cached.data.items || [];
+        activeDetail = cached.data.detail || {};
+        renderTable();
+        updateWorkTimeSummary();
+        initAssetPhotos();
+        return;
+      }
       tbody.innerHTML = '<tr><td colspan="8" class="py-4 text-center text-slate-500">Mengambil butir checklist dari server...</td></tr>';
       try {
         const res = await fetch(`/api/wo-detail?hid=${hid}`);
         const data = await res.json();
+        woDetailCache.set(String(hid), { ts: Date.now(), data });
         currentItems = data.items || [];
         activeDetail = data.detail || {};
         renderTable();
@@ -3124,10 +3138,10 @@
             closeFinalConfirmationModal();
             clearWOCacheForAccount();
             await loadWOs(true);
-            await loadActiveWODetail(activeHid);
+            await loadActiveWODetail(activeHid, true);
           } else {
             alert(`[DRAFT TERSIMPAN]\n${itemsPayload.length} butir form & ${imagesPayload.length} foto untuk WO #${activeHid} berhasil disimpan sebagai Draft di server KAI.`);
-            await loadActiveWODetail(activeHid);
+            await loadActiveWODetail(activeHid, true);
           }
         } else {
           log(`[!] Gagal simpan: ${d.message}`);
@@ -3231,7 +3245,7 @@
       clearWOCacheForAccount();
       init();
       if (activeHid) {
-        loadActiveWODetail(activeHid);
+        loadActiveWODetail(activeHid, true);
       }
     }
 

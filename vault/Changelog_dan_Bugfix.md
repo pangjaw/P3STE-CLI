@@ -2,6 +2,82 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
+## 2026-12-01 — percepat load daftar & detail WO (SELESAI)
+
+Gejala/akar masalah:
+- `/api/wo-detail` memanggil `get_checklist_detail` + `get_content_checklist` berurutan.
+- GUI selalu fetch ulang detail WO tiap klik (`loadActiveWODetail` tanpa cache).
+- `/api/wos` dengan filter tipe mengambil hingga 5 halaman KAI secara sekuensial.
+- Prefetch background 15 halaman membebani antrean request KAI (abort browser tidak menghentikan request Python).
+
+Solusi:
+- `p3ste_client.py`: helper `get_wo_detail_parallel()` (ThreadPoolExecutor 2 worker, session per-worker,
+  401 → fallback `request_with_retry`), dipakai `/api/wo-detail`.
+- `p3ste_client.py`: helper `get_daftar_perawatan_pages_parallel()` (ThreadPoolExecutor 4 worker);
+  `web_server.py` `/api/wos` mengambil halaman pertama lebih dulu, lalu sisa `page+1..page+4` paralel
+  bila filter aktif dan belum cukup `limit`, digabung berurutan.
+- `app_gui.html`: `WO_PREFETCH_MAX_PAGES = 1`, prefetch hanya `startPage + 1`.
+- `app_gui.html`: `woDetailCache` Map in-memory TTL 3 menit di `loadActiveWODetail(hid, forceRefresh)`;
+  di-clear saat ganti akun; force-refresh setelah save dan tombol Refresh.
+
+Verifikasi:
+- `python -m py_compile p3ste_client.py web_server.py` OK.
+- Extract blok `<script>` → `node --check` OK.
+- Catatan: latensi `api.kai.id` tidak dapat dipercepat dari lokal; perubahan hanya paralleling & cache.
+- Perlu restart web server agar kode Python baru aktif.
+
+---
+
+## 2026-12-01 — optimasi kecepatan load daftar & detail WO P3STE (TAHAP A)
+
+Gejala:
+- Load daftar WO dan pembukaan detail WO dari server P3STE terasa lambat.
+
+Akar masalah:
+- `/api/wo-detail` (`web_server.py:254-255`) memanggil `get_checklist_detail(hid)` dan `get_content_checklist(hid)` secara sekuensial (2× waktu tunggu KAI).
+- `loadActiveWODetail(hid)` (`app_gui.html:1470-1478`) tidak punya cache, sehingga klik bolak-balik antar WO selalu fetch ulang ke KAI.
+- `/api/wos` (`web_server.py:193-232`) melakukan loop sekuensial hingga 5 halaman saat filter tipe aktif.
+- `prefetchRemainingWOPages` (`app_gui.html:1128, 1335-1369`) mem-prefetch hingga 15 halaman di belakang layar yang memicu antrean request ke `api.kai.id`.
+
+Rencana: lihat `PLAN.md` (4 task) dan `PROGRESS.md`. Belum ada kode diubah.
+
+---
+
+## 2026-12-01 — error 500 `/api/export-excel` (`UnboundLocalError` `io`) (SELESAI)
+
+Gejala:
+- `GET /api/export-excel?hid=958517` balas HTTP 500:
+  `cannot access local variable 'io' where it is not associated with a value`.
+
+Akar masalah:
+- Commit `4d171f8` menambah `import io` di level modul (`web_server.py:3`) untuk export in-memory.
+- Cabang `/api/scan-photos` di dalam `do_GET` (`web_server.py:325`) masih punya `import io` lokal.
+- Di Python, `import` lokal menjadikan `io` variabel lokal untuk seluruh scope `do_GET`,
+  sehingga cabang `/api/export-excel` (`289`) mengakses `io` sebelum terinisialisasi → UnboundLocalError.
+
+Solusi (`web_server.py` saja):
+- Hapus `import io` lokal di baris 325; `/api/export-excel` (289) dan `/api/scan-photos` (330)
+  memakai `io` dari level modul (baris 3).
+
+Verifikasi:
+- `python -m py_compile web_server.py` OK.
+- `rg "\bio\b" web_server.py` → hanya baris 3 (`import io`), 289 (`io.BytesIO()`), 330 (`io.BytesIO()`).
+- Proses server lama tidak auto-reload: perlu restart `python web_server.py` agar patch aktif di port 8765.
+
+---
+
+## 2026-12-01 — gagal export checklist (`UnboundLocalError` `io`) (TAHAP A)
+
+Gejala:
+- Request `GET /api/export-excel?hid=958517&title=...` (Aset PTLS Perawatan maupun WO lain) gagal dengan HTTP 500: `cannot access local variable 'io' where it is not associated with a value`.
+
+Akar masalah:
+- Di `web_server.py`, `import io` ditambahkan di level modul (baris `3`) dan dipakai di `/api/export-excel` (baris `289`) dalam `do_GET`, namun di dalam fungsi `do_GET` yang sama masih ada `import io` lokal pada cabang `/api/scan-photos` (baris `325`). Python menganggap `io` variabel lokal di seluruh `do_GET`, sehingga baris `289` melempar `UnboundLocalError`.
+
+Rencana: lihat `PLAN.md` (2 task) dan `PROGRESS.md`. Belum ada kode diubah.
+
+---
+
 ## 2026-12-01 — duplikasi file export checklist di folder repo (SELESAI)
 
 Gejala:

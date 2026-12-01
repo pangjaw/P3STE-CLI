@@ -1,7 +1,9 @@
 import os
+import io
 import json
 import requests
 import urllib3
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 # Disable SSL warnings since internal KAI certificate may use internal CA
@@ -133,6 +135,73 @@ class P3SteClient:
                 if success:
                     resp = self.session.request(method, url, **kwargs)
         return resp
+
+    def _new_worker_session(self):
+        """Buat requests.Session ringan per-worker untuk request paralel aman."""
+        s = requests.Session()
+        s.verify = False
+        if self.token:
+            s.headers.update({
+                "Authorization": f"Bearer {self.token}",
+                "Accept": "application/json",
+                "User-Agent": "P3STE-PC/1.0.0 (Windows NT)"
+            })
+        return s
+
+    def _request_via_session(self, session, method, url, **kwargs):
+        """Request via session worker; fallback ke request_with_retry bila 401."""
+        kwargs.setdefault("timeout", 30)
+        resp = session.request(method, url, **kwargs)
+        if resp.status_code == 401:
+            return self.request_with_retry(method, url, **kwargs)
+        return resp
+
+    def get_wo_detail_parallel(self, hid):
+        """Ambil detail + content checklist secara paralel, kembalikan (det, cont)."""
+        url_detail = f"{BASE_URL}/checklist/detail/{hid}"
+        url_content = f"{BASE_URL}/checklist/content"
+
+        def fetch(url, params=None):
+            session = self._new_worker_session()
+            try:
+                resp = self._request_via_session(
+                    session, "GET", url, params=params, timeout=15
+                )
+                return resp.json()
+            finally:
+                session.close()
+
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            f_det = ex.submit(fetch, url_detail)
+            f_cont = ex.submit(fetch, url_content, {"checklist_header_id": hid})
+            return f_det.result(), f_cont.result()
+
+    def get_daftar_perawatan_pages_parallel(self, pages, status=None, tanggal_program=None, limit=25):
+        """Ambil beberapa halaman daftar WO secara paralel; kembalikan {page: res}."""
+        url = f"{BASE_URL}/checklist"
+
+        def fetch(page):
+            session = self._new_worker_session()
+            try:
+                params = {"page": page, "limit": limit}
+                if status is not None:
+                    params["status"] = status
+                if tanggal_program:
+                    params["tanggal_program"] = str(tanggal_program)
+                resp = self._request_via_session(
+                    session, "GET", url, params=params, timeout=30
+                )
+                return page, resp.json()
+            finally:
+                session.close()
+
+        results = {}
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            futures = [ex.submit(fetch, p) for p in pages]
+            for fut in futures:
+                page, res = fut.result()
+                results[page] = res
+        return results
 
     def load_session(self):
         tmp = Path("/tmp/session.json")

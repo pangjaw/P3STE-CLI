@@ -192,44 +192,52 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 pages_checked = 0
                 max_pages = 5
                 
-                while len(raw_items) < limit and pages_checked < max_pages:
-                    res = client.get_daftar_perawatan(
-                        page=current_page,
-                        status=status_int,
-                        tanggal_program=date_filter,
-                        limit=limit
-                    )
-                    
-                    # Cek kegagalan dari KAI
-                    if not res or res.get('status') == 401 or 'content' not in res:
-                        self.send_json({'status': 401, 'message': 'Token KAI kedaluwarsa. Login ulang.'}, status=401)
-                        return
-                    
+                # Halaman pertama selalu diambil lebih dulu (书记 order & 401 check)
+                res = client.get_daftar_perawatan(
+                    page=current_page,
+                    status=status_int,
+                    tanggal_program=date_filter,
+                    limit=limit
+                )
+                if not res or res.get('status') == 401 or 'content' not in res:
+                    self.send_json({'status': 401, 'message': 'Token KAI kedaluwarsa. Login ulang.'}, status=401)
+                    return
+
+                def collect_page(res):
                     page_items = res.get('content', {}).get('data', [])
-                    total_from_kai = res.get('content', {}).get('total', 0) or 0
-                    
-                    if not page_items:
-                        break  # Habis halaman
-                    
-                    # Filter jenis kegiatan
+                    kept = []
                     if type_filter and type_filter in ['pemeriksaan', 'perawatan']:
                         for it in page_items:
                             title_upper = (it.get('title') or '').upper()
                             t_id = it.get('type_id')
                             if type_filter == 'pemeriksaan' and ('PEMERIKSAAN' in title_upper or t_id == 1):
-                                raw_items.append(it)
+                                kept.append(it)
                             elif type_filter == 'perawatan' and ('PERAWATAN' in title_upper or t_id == 2):
-                                raw_items.append(it)
-                            if len(raw_items) >= limit:
-                                break
+                                kept.append(it)
                     else:
-                        raw_items.extend(page_items)
-                    
-                    if len(raw_items) >= limit:
-                        break
-                    
-                    current_page += 1
-                    pages_checked += 1
+                        kept = list(page_items)
+                    return kept
+
+                raw_items.extend(collect_page(res))
+                total_from_kai = res.get('content', {}).get('total', 0) or 0
+                pages_checked = 1
+
+                # Jika filter aktif dan belum cukup, ambil halaman page+1..page+4 paralel
+                if type_filter and type_filter in ['pemeriksaan', 'perawatan'] and len(raw_items) < limit:
+                    candidate_pages = list(range(page + 1, page + max_pages))
+                    pages_res = client.get_daftar_perawatan_pages_parallel(
+                        candidate_pages,
+                        status=status_int,
+                        tanggal_program=date_filter,
+                        limit=limit
+                    )
+                    for p in candidate_pages:
+                        r = pages_res.get(p)
+                        if not r or r.get('status') == 401 or 'content' not in r:
+                            continue
+                        raw_items.extend(collect_page(r))
+                        if len(raw_items) >= limit:
+                            break
                 
                 # Balas dengan items terkumpul dan total asli dari KAI
                 self.send_json({
@@ -251,8 +259,7 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 self.send_json({'status': 400, 'message': 'hid required'}, status=400)
                 return
             try:
-                det = client.get_checklist_detail(hid)
-                cont = client.get_content_checklist(hid)
+                det, cont = client.get_wo_detail_parallel(hid)
                 flat = checklist_form.flatten_checklist_items(cont.get('content', []), funcloc_list=cont.get('funcloc') or [])
                 self.send_json({
                     'status': 200,
@@ -322,7 +329,6 @@ class P3SteHandler(BaseHTTPRequestHandler):
                     sb = fpath.stat().st_size
                     sz = f"{sb/1024:.1f} KB" if sb < 1024*1024 else f"{sb/(1024*1024):.2f} MB"
                     try:
-                        import io
                         from PIL import Image
                         im = Image.open(fpath)
                         if im.mode in ('RGBA', 'P'):
