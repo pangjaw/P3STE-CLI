@@ -2,6 +2,44 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
+## 2026-12-01 — duplikasi file export checklist di folder repo (SELESAI)
+
+Gejala:
+- Setiap unduh checklist dari GUI (`GET /api/export-excel`) meninggalkan file
+  `WO_<hid>_form_checklist.xlsx` permanen di root repo (36 file menumpuk).
+
+Akar masalah:
+- `web_server.py:288-296` menulis export ke `Path("WO_<hid>_form_checklist.xlsx").resolve()`
+  lalu `self.wfile.write(out_path.read_bytes())` tanpa menghapus file.
+
+Solusi (`web_server.py` saja; `checklist_form.py` dan `cli.py` tidak diubah):
+- Tambah `import io`; handler `/api/export-excel` memakai `buf = io.BytesIO()` sebagai
+  target `checklist_form.export_to_excel(hid, title, flat, buf)` dan mengirim
+  `buf.getvalue()` langsung sebagai attachment. Header Content-Type/Content-Disposition
+  tetap identik. CLI (`cli.py:495-504`) tetap bisa menyimpan file lokal.
+
+Verifikasi:
+- `python -m py_compile web_server.py` OK.
+- Uji in-memory `checklist_form.export_to_excel(..., io.BytesIO())`: 5525 bytes,
+  magic `PK` (ZIP/XLSX valid), tanpa file baru di repo.
+- Pembersihan 36 file lama tidak otomatis (menunggu keputusan user).
+- Catatan luar cakupan: `/api/import-excel` masih menulis `_temp_<filename>` ke repo
+  sebelum `os.remove` (tidak diubah).
+
+---
+
+## 2026-12-01 — export checklist menduplikat file ke folder repo (TAHAP A)
+
+Gejala:
+- Setiap export/download form checklist Excel dari GUI membuat salinan file `WO_<hid>_form_checklist.xlsx` di root folder repo (saat ini menumpuk 36 file).
+
+Akar masalah:
+- Handler `GET /api/export-excel` di `web_server.py:279-298` membuat path `out_path = Path(f"WO_{hid}_form_checklist.xlsx").resolve()` (baris `288`) di CWD repo, menyimpannya ke disk via `checklist_form.export_to_excel(...)` (`checklist_form.py:267`), lalu mengirim `out_path.read_bytes()` (baris `296`) ke browser tanpa pernah menghapus `out_path`.
+
+Rencana: lihat `PLAN.md` (2 task) dan `PROGRESS.md`. Belum ada kode diubah.
+
+---
+
 ## 2026-11-21 — jam berubah saat Simpan + auto-lanjut jam (SELESAI)
 
 Gejala:

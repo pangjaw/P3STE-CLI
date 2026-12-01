@@ -1,5 +1,6 @@
 import os
 import sys
+import io
 import json
 import base64
 import urllib.parse
@@ -285,15 +286,15 @@ class P3SteHandler(BaseHTTPRequestHandler):
             try:
                 cont = client.get_content_checklist(hid)
                 flat = checklist_form.flatten_checklist_items(cont.get('content', []), funcloc_list=cont.get('funcloc') or [])
-                out_path = Path(f"WO_{hid}_form_checklist.xlsx").resolve()
-                checklist_form.export_to_excel(hid, title, flat, str(out_path))
-                
-                # Kirim berkas excel langsung sebagai file download
+                buf = io.BytesIO()
+                checklist_form.export_to_excel(hid, title, flat, buf)
+
+                # Kirim berkas excel langsung dari memori sebagai file download
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
                 self.send_header('Content-Disposition', f'attachment; filename="WO_{hid}_form_checklist.xlsx"')
                 self.end_headers()
-                self.wfile.write(out_path.read_bytes())
+                self.wfile.write(buf.getvalue())
             except Exception as e:
                 self.send_json({'status': 500, 'message': str(e)}, status=500)
 
