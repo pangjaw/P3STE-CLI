@@ -1,43 +1,125 @@
-# PLAN.md — Fix Error `BlobToImage` Upload Foto & Kembalikan `initAssetPhotos()`
+# PLAN.md — Bug Evaluasi/Kegiatan `null` di Server KAI
 
-Status: TAHAP A selesai. **Belum ada kode diubah.** Menunggu konfirmasi user sebelum eksekusi.
+Tanggal: 2026-12-01 · Tahap A (analisa) · **Belum ada kode produksi diubah**
 
 ## Goal
 
-1. Memulihkan inisialisasi & reset panel foto aset (`initAssetPhotos()`) setiap kali WO dibuka, berpindah WO, atau selesai disimpan.
-2. Memastikan `/api/save-checklist` hanya mengirim Base64 gambar valid (JPEG) ke server KAI, dan tidak pernah mengirim string path `/api/photo-file?...` atau `/api/proxy-image?...` yang menyebabkan error ImageMagick `no decode delegate for this image format '' @ error/blob.c/BlobToImage/481`.
+WO yang disimpan dari aplikasi web kita (`app_gui.html` → `web_server.py` → `p3ste_client.py`)
+harus menyimpan `result` / `change_component` / `identification_problem` / `plan_problem`
+di server KAI, sehingga terbaca juga di aplikasi P3STE mobile.
 
 ## Akar Masalah & Bukti
 
-1. **`initAssetPhotos()` terhapus saat refactor `applyActiveWODetailToUI` (`app_gui.html:1625-1626`)**:
-   - Komentar `// 4. Inisialisasi & Render Foto Per Aset...` masih ada di baris `1625`, namun pemanggilan `initAssetPhotos();` hilang (`rg "initAssetPhotos" app_gui.html` hanya menyisakan definisi di `2297`).
-   - Akibatnya, saat pindah WO atau setelah `saveChecklist` memanggil `loadActiveWODetail(activeHid, true)` (`3141, 3144`), `assetPhotosState` tidak pernah di-reset (`2298`) dan tidak disinkronkan ulang dengan `activeDetail.image_kegiatan`.
-2. **Mutasi `p.source = 'server'` tanpa `rawUrl` + fallback `p.url` relatif (`app_gui.html:3097, 3129-3131`)**:
-   - Setelah simpan pertama sukses, `3129-3131` mengubah `p.source = 'server'` pada foto lokal tanpa mengisi `p.rawUrl`.
-   - Karena `initAssetPhotos()` tidak dipanggil di `3144`, pada simpan berikutnya (atau setelah pindah WO), ekspresi `image: p.source === 'local' ? p.b64 : (p.rawUrl || p.url)` (`3097`) menghasilkan `p.url` yang berisi path relatif `/api/photo-file?path=...` (dari scan folder `web_server.py:353`) atau `/api/proxy-image?...`.
-   - *(Selain itu, log `3099` selalu mencetak `${allFilledPhotos.length} lokal` tanpa mengecek `p.source === 'local'`).*
-3. **Tidak ada validasi image/base64 di `/api/save-checklist` (`web_server.py:603-621`)**:
-   - `web_server.py:604` hanya menangani `http://`/`https://` dan data URL (`,`). String `/api/photo-file?path=...` langsung lolos ke `formatted_images` dan dikirim sebagai `image` base64 mentah ke `api.kai.id/p3ste/checklist/save`.
-   - Server KAI men-decode string path URL tersebut → blob rusak/kosong → PHP Imagick gagal: `no decode delegate for this image format '' @ error/blob.c/BlobToImage/481`.
+### Bantahan hipotesis lama (handover `tipe_form: 2`)
+Handover menyimpulkan `tipe_form: 2` yang menyebabkan `null`. **Salah.** Bukti live:
 
-## Pilihan Desain
+| HID | tipe_form | status | is_rejected | result |
+| --- | --- | --- | --- | --- |
+| 941543 | 2 | process | True | **`baik`** |
+| 941551 | 1 | done | False | `baik` |
 
-- Kembalikan `initAssetPhotos();` di akhir `applyActiveWODetailToUI(hid)` (`app_gui.html:1625`).
-- Di `saveChecklist` (`app_gui.html:3091-3102`), prioritaskan `p.b64` bila ada, tolak/lewati URL relatif `/api/...` agar tidak pernah dikirim sebagai `image` ke backend, dan hitung `localCount` sesuai `p.source === 'local'`. Tidak perlu mutasi `p.source = 'server'` di `3129-3131` jika tidak memiliki `rawUrl` karena `loadActiveWODetail(activeHid, true)` akan memuat ulang status foto server.
-- Di `web_server.py:600-622`, validasi tiap item foto dengan decode base64 + `PIL.Image.open` (bila Pillow terpasang) dan konversi ke JPEG jika format non-JPEG; jika ada input invalid/kosong/URL relatif tak valid, kembalikan status `400` dengan pesan jelas sebelum memanggil API KAI.
+`941543` (tipe_form 2, kasus yang dilaporkan) **sekarang berisi `baik`**, `change_component: '-'`,
+`identification_problem: '-'`, `plan_problem: '-'`. Jadi server tidak menolak `tipe_form: 2`.
+
+### Pola sebenarnya: `null` berkorelasi dengan status `process` (belum finalisasi)
+Sampel 124 WO berstatus bukan `new` (login 72347, read-only):
+
+```
+status x result_null : {('process', True): 8, ('process', False): 3,
+                        ('wait kaur', False): 19, ('wait qc', False): 10,
+                        ('done', False): 84}
+```
+
+Semua `done` / `wait kaur` / `wait qc` = evaluasi **ada**. Seluruh `null` ada di `process`.
+Dari 11 WO `process`, 8 `null` dan 3 berisi `baik` (948748/948746/948744) — ketiganya
+buatan APK mobile (`created_by: 69810`/`75276`), bukan app web.
+
+Kesimpulan: `/checklist/save` (draft) boleh jadi tidak menulis evaluasi sampai WO difinalisasi.
+Arsip repo memang sudah pernah mencatat ini di `vault/Architecture.md`/`Troubleshooting_Guide.md`
+("server KAI hanya menyimpan `result`/`change_component` sebagai null ... sampai WO dikirimkan
+final"), tetapi tidak pernah ditindaklanjuti sebagai bug.
+
+**Koreksi lebih lanjut (penting):** klaim "draft tidak menyimpan evaluasi" juga tidak tepat.
+WO `process` buatan mobile `948748`/`948746`/`948744` berisi `result: 'baik'` — jadi status
+`process` **bisa** menyimpan evaluasi.
+
+### Mekanisme final: nilai `null` = hasil save parsial yang menimpa save sebelumnya
+Bukti silang pada WO buatan app web kita (ada di `daily_schedule.json`):
+
+| HID | status | ppka | result | artinya |
+| --- | --- | --- | --- | --- |
+| 958520 / 958521 | wait kaur | ada | `baik` | save terakhir = save lengkap ber-evaluasi |
+| 959413 | process | ada | `null` | save terakhir = save parsial (probe PPKA) |
+| 948741 / 948743 | process | ada | `null` | idem |
+
+Jadi urutannya: user isi evaluasi → simpan (evaluasi masuk) → **konfirmasi/unggah foto yang
+memanggil `save_checklist` tanpa `evaluation`** → `checklist_header` tanpa 4 key itu dikirim →
+server menyimpannya sebagai kosong. WO dianggap final (punya save lengkap terakhir) tetap aman;
+WO yang save terakhirnya parsial tampil `null`.
+
+Lima `null` lain (`959579/959574/959571/959631/959629`) milik `created_by: 69810`, tidak ada di
+`daily_schedule.json`, tanpa `ppka` dan tanpa tanggal `order_confirmation` → draft mobile yang
+belum pernah difinalisasi, **bukan** dari aplikasi kita.
+
+### Payload klien kita SUDAH BENAR (dibuktikan dry-run)
+`p3ste_client.py:539-645` (`save_checklist`), dengan `request_with_retry` dimock (tidak menembak KAI),
+menghasilkan `POST https://api.kai.id/p3ste/checklist/save`:
+
+```json
+"checklist_header": { "result": "baik", "change_component": "-",
+  "identification_problem": "-", "plan_problem": "-", "ppka": {...}, "submit_date": "..." }
+```
+plus salinan top-level dan objek `kegiatan`. Jadi **tidak ada yang perlu diperbaiki di bentuk payload**.
+
+### Penyebab nyata: ada jalur simpan yang menghapus evaluasi
+Tiga call-site memanggil `save_checklist` **tanpa** argumen `evaluation`. Karena `save_checklist`
+hanya menyisipkan ke-4 key itu bila `evaluation` berupa `dict`, payload parsial terkirim dan
+evaluasi yang sudah tersimpan ikut terhapus/null:
+
+1. **`p3ste_client.py:513-535` — `find_employee` (probe PPKA).**
+   `save_res = self.save_checklist(checklist_header_id=hid, checklist_items=[], ppka=test_ppka)`.
+   Setiap kali user menekan "Konfirmasi" NIPP PPKA untuk NIPP yang belum ada di
+   `known_ppka_cache.json`, aplikasi **menyimpan ulang WO tanpa evaluasi**.
+   Ini persis gejala "evaluasi tampil di web app, kosong di mobile": user mengisi evaluasi,
+   lalu mengonfirmasi PPKA, lalu menyimpan.
+2. **`cli.py:666-671`** — unggah foto dokumentasi:
+   `client.save_checklist(checklist_header_id=hid, checklist_items=[], image_kegiatan=images_payload, pnc=[user_nipp])`
+   → tanpa `evaluation`, tanpa `order_confirmation`.
+3. **`cli.py:1078`** — auto-fill butir:
+   `res_save = client.save_checklist(hid, to_save)` → tanpa `evaluation`.
+
+### Catatan: klien tidak pernah memakai `/checklist/done`
+`grep` di `p3ste_client.py`, `web_server.py`, `app_gui.html`, `cli.py` → **0 hasil** untuk
+`checklist/done`. Finalisasi dilakukan dengan mengirim `submit_date` ke `/checklist/save`
+(`app_gui.html:3119`). Ini **terbukti bekerja**: 958520/958521 (disimpan app web, ada di
+`daily_schedule.json`) berstatus `wait kaur` dengan `result: 'baik'`. Jadi `/checklist/done`
+tidak wajib ditambahkan.
 
 ## Task Berurutan
 
-1. **Task 1 — `app_gui.html` (`1625, 3091-3102, 3128-3133`)**:
-   - Tambahkan `initAssetPhotos();` di `applyActiveWODetailToUI(hid)` (`1625-1626`).
-   - Perbaiki penyusunan `imagesPayload` dan hitungan log `lokal` di `3091-3102`; hindari mutasi `p.source = 'server'` tanpa `rawUrl` (`3128-3133`).
-   - Verifikasi: extract `<script>` → `node --check`, dan pastikan `initAssetPhotos` dipanggil di `applyActiveWODetailToUI`.
-2. **Task 2 — `web_server.py` (`599-622`)**:
-   - Validasi `raw_b64` di `/api/save-checklist` (tolak URL relatif `/api/...` atau string non-base64/non-image dengan error 400 yang jelas; cek `PIL.Image` & normalisasi ke JPEG bila perlu).
-   - Verifikasi: `python -m py_compile web_server.py` dan uji unit kecil terhadap helper validasi gambar.
-3. **Task 3 — Tutup Tahap C (`vault/Changelog_dan_Bugfix.md`, `vault/Dashboard.md`)**: Lengkapi solusi + verifikasi, perbarui dashboard, lapor `git status --short` & `git diff --stat`.
+- [ ] **Task 1 — `p3ste_client.py:513-535` (probe `find_employee` jangan menghapus data).**
+  Sebelum probe, ambil `get_checklist_detail(hid)` dan sertakan kembali data yang sudah ada pada
+  `save_checklist`: `evaluation={result, change_component, identification_problem, plan_problem}`,
+  `order_confirmation`, `pnc`, dan `start_time` (dari `order_confirmation[0].actual_start_date`).
+  Bila detail tidak punya evaluasi, lewati probe dan kembalikan `None` (jangan kirim save parsial).
+  Verifikasi: `python -m py_compile p3ste_client.py` + dry-run mock (tangkap payload,
+  pastikan 4 key evaluasi + `order_confirmation` + `pnc` ada).
+
+- [ ] **Task 2 — `cli.py:666-671` dan `cli.py:1078` (simpan parsial).**
+  Ambil detail WO (`client.get_checklist_detail(hid)`) dan teruskan `evaluation=`,
+  `order_confirmation=`, `pnc=` yang sudah ada sehingga unggah foto / auto-fill tidak menghapus
+  jam kerja, personil, dan evaluasi. Verifikasi: `python -m py_compile cli.py`.
+
+- [ ] **Task 3 — verifikasi end-to-end pada 1 WO `process` milik user (butuh izin eksplisit).**
+  Simpan draft dengan evaluasi → `GET /checklist/detail` → finalisasi (`submit_date`) →
+  cek `status_checklist == 'wait kaur'` dan `result` tidak `null`.
 
 ## Mitigasi Risiko
 
-- Validasi di `web_server.py` memastikan payload rusak tertangkap di lokal sebelum dikirim ke KAI.
-- Pemulihan `initAssetPhotos()` menjamin `assetPhotosState` selalu sinkron saat pindah WO maupun setelah simpan.
+- Tidak menyentuh `accounts.json` / `session.json`.
+- Tidak mengirim `/checklist/save` atau `/checklist/done` ke KAI selama pengujian tanpa izin user
+  dan tanpa HID yang disetujui.
+- Probe `find_employee` tidak dihapus (dipakai memvalidasi NIPP PPKA di luar direktori KAI),
+  hanya dibuat *non-destruktif*.
+- Evaluasi tetap diisi manusia; tidak ada auto-fill `result` palsu.
+- Tanpa dependency baru, tanpa endpoint baru (`/checklist/done` tidak ditambahkan — YAGNI).

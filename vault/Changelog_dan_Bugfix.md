@@ -2,7 +2,73 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
-## 2026-12-01 — error BlobToImage upload foto & pulihkan initAssetPhotos (SELESAI)
+## 2026-12-01 — evaluasi/kegiatan `null` di server KAI (SELESAI kode; uji E2E pending)
+
+Gejala/akar masalah:
+- Evaluasi tampil di web app, kosong di mobile. Bukan `tipe_form: 2` (941543 sekarang `baik`).
+- `null` berkorelasi dengan save terakhir bersifat parsial (tanpa `evaluation`), yang menimpa
+  evaluasi yang sudah tersimpan.
+- Tiga call-site `save_checklist` tanpa `evaluation`: probe PPKA `find_employee`,
+  unggah foto CLI, auto-fill CLI.
+
+Solusi:
+- `p3ste_client.py` `find_employee`: sebelum probe, ambil `get_checklist_detail(hid)` dan
+  sertakan `evaluation`, `order_confirmation`, `pnc`. Bila detail tanpa evaluasi → lewati probe
+  (kembalikan `None`) agar tidak mengirim save parsial.
+- `cli.py` unggah foto & auto-fill: ambil detail WO dan teruskan `evaluation=`,
+  `order_confirmation=`, `pnc=` yang sudah ada.
+
+Verifikasi:
+- `python -m py_compile p3ste_client.py cli.py` OK.
+- Dry-run mock probe PPKA: payload memuat 4 key evaluasi + `order_confirmation` + `pnc`.
+- Task 3 (uji E2E ke KAI) tidak dijalankan — butuh izin user + HID target. Tidak ada POST uji.
+
+Catatan: klien tidak memakai `/checklist/done`; finalisasi via `submit_date` di `/checklist/save`
+terbukti bekerja (958520/958521 status `wait kaur`, `result: 'baik'`). Endpoint baru tidak ditambahkan.
+
+---
+
+## 2026-12-01 - evaluasi/kegiatan `null` di server KAI: hipotesis `tipe_form` DIBANTAH, sebab = save parsial (TAHAP A)
+
+Gejala:
+- WO yang disimpan lewat app web (`app_gui.html` -> `web_server.py` -> `p3ste_client.py`)
+  `result`/`change_component`/`identification_problem`/`plan_problem` = `null` di KAI,
+  sehingga kosong di P3STE mobile. Kasus awal HID 941543 (`tipe_form: 2`).
+
+Akar masalah (hasil verifikasi live, read-only, login 72347):
+- **Hipotesis `tipe_form: 2` salah.** HID 941543 (tf 2, status `process`, `is_rejected: true`)
+  sekarang berisi `result: 'baik'`, `change_component: '-'`, `identification_problem: '-'`,
+  `plan_problem: '-'`. HID 941551 (tf 1) juga `baik`. Server tidak menolak `tipe_form: 2`.
+- Pola nyata: `null` hanya ada pada WO berstatus `process` (belum finalisasi). Sampel 124 WO:
+  `process` 8 null / 3 terisi; `wait kaur` 19, `wait qc` 10, `done` 84 -> semua terisi.
+  Tiga WO `process` yang terisi (948748/948746/948744) dibuat APK mobile, bukan app web.
+- **Payload klien kita sudah benar.** Dry-run `save_checklist` dengan `request_with_retry` dimock
+  menghasilkan `checklist_header` berisi ke-4 key evaluasi + salinan top-level + objek `kegiatan`.
+- **Sebab nyata: tiga call-site memanggil `save_checklist` tanpa `evaluation`.**
+  Karena `save_checklist` (`p3ste_client.py:561-566`) hanya menyisipkan key evaluasi bila
+  `evaluation` berupa `dict`, simpan ulang parsial menghapus evaluasi yang sudah tersimpan:
+  1. `p3ste_client.py:513-535` `find_employee` -> probe PPKA `save_checklist(..., ppka=test_ppka)`,
+     dipicu tombol "Konfirmasi" NIPP PPKA saat NIPP belum ada di `known_ppka_cache.json`.
+     Ini cocok dengan gejala "tampil di web app, kosong di mobile".
+  2. `cli.py:666-671` unggah foto dokumentasi (tanpa `evaluation`, tanpa `order_confirmation`).
+  3. `cli.py:1078` auto-fill butir (tanpa `evaluation`).
+- Klien tidak pernah memakai `/checklist/done` (0 hasil grep). Finalisasi via `submit_date` ke
+  `/checklist/save` (`app_gui.html:3119`) dan **terbukti bekerja**: 958520/958521 buatan app web
+  (ada di `daily_schedule.json`) berstatus `wait kaur` dengan `result: 'baik'`.
+- **Mekanisme final: `null` = save parsial yang menimpa save sebelumnya.** Klaim "draft tidak
+  menyimpan evaluasi" juga salah: WO `process` buatan mobile 948748/948746/948744 berisi `baik`.
+  Bukti silang WO buatan app web kita: 958520/958521 (`wait kaur`, ppka ada) = `baik`;
+  959413, 948741, 948743 (`process`, ppka ada) = `null`. Artinya user mengisi evaluasi, lalu
+  konfirmasi PPKA / unggah foto memanggil `save_checklist` tanpa `evaluation` sehingga nilai
+  lama terhapus. Lima `null` lain (959579/959574/959571/959631/959629) milik `created_by: 69810`,
+  tidak ada di `daily_schedule.json`, tanpa ppka dan tanpa tanggal `order_confirmation` ->
+  draft mobile yang belum finalisasi, bukan dari app web kita.
+
+Rencana: lihat `PLAN.md` (3 task) dan `PROGRESS.md`. Belum ada kode produksi diubah.
+
+---
+
+## 2026-12-01 - error BlobToImage upload foto & pulihkan initAssetPhotos (SELESAI)
 
 Gejala/akar masalah:
 - Refactor `applyActiveWODetailToUI` kehilangan pemanggilan `initAssetPhotos()` → `assetPhotosState`
@@ -399,7 +465,12 @@ Catatan potensi isu terpisah (tidak ditangani): label `funcloc` pada `checklist_
 payload simpan mengikuti warisan `funcloc_list[0]` di `checklist_form.py:30-39`; di luar lingkup
 permintaan ini (waktu pekerjaan sudah benar via `activeDetail.funcloc`).
 
-## 2026-11-19 — evaluasi web app tidak muncul di P3STE mobile (PENDING)
+## 2026-11-19 - evaluasi web app tidak muncul di P3STE mobile (PENDING)
+
+> **Dikoreksi 2026-12-01:** hipotesis `tipe_form: 2` di bawah **terbantah**. HID 941543 sekarang
+> berisi `result: 'baik'`. Sebab sebenarnya: `save_checklist` dipanggil tanpa `evaluation` di
+> `find_employee` (probe PPKA) dan `cli.py`, sehingga simpan parsial menghapus evaluasi.
+> Lihat entri terbaru di atas.
 
 Status: ditunda user. Uji 4 varian payload di HID 941543 (`tipe_form`, `"Baik"`, objek `evaluation`, `tipe_kegiatan: 1`): semua `200 Success`, `result` tetap `null`. Data lain utuh. Lanjut bila payload asli app mobile tersedia. Sementara: isi evaluasi via mobile. `app_gui.html:1541` log peringatan bila evaluasi hanya dari cache lokal.
 

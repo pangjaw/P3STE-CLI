@@ -1,7 +1,11 @@
-# PROGRESS.md — 2026-12-01: Fix Error `BlobToImage` Foto & Pulihkan `initAssetPhotos()`
+# PROGRESS.md — Bug Evaluasi/Kegiatan `null`
 
-Rencana: `PLAN.md` (root). Eksekusi hanya setelah user perintah lanjut.
+Status: Tahap A selesai (analisa). Belum ada kode produksi diubah.
 
-- [x] Task 1 — `app_gui.html:1625, 3091-3102, 3128-3133`: Pulihkan `initAssetPhotos();` di `applyActiveWODetailToUI`, amankan `imagesPayload` + hitungan foto lokal, dan bersihkan mutasi `source = 'server'` tanpa `rawUrl`. Verifikasi: extract `<script>` + `node --check` OK.
-- [x] Task 2 — `web_server.py:599-622`: Validasi decode base64 & format gambar di `/api/save-checklist` sebelum kirim ke KAI. Verifikasi: `python -m py_compile web_server.py` OK; uji validasi JPEG/base64/URL relatif OK.
-- [x] Task 3 — `vault/Changelog_dan_Bugfix.md` + `vault/Dashboard.md`: Lengkapi catatan Tahap C dan cek `git status --short` / `git diff --stat`.
+- [x] Task 1 — `p3ste_client.py:513-535` probe `find_employee` tidak mengirim save parsial
+      Verifikasi: `python -m py_compile p3ste_client.py` OK; dry-run mock payload memuat
+      `result`/`change_component`/`identification_problem`/`plan_problem` + `order_confirmation` + `pnc`.
+- [x] Task 2 — `cli.py:666-671` & `cli.py:1078` teruskan `evaluation=`/`order_confirmation=`/`pnc=`
+      Verifikasi: `python -m py_compile cli.py` OK.
+- [ ] Task 3 — uji end-to-end 1 WO `process` (perlu izin user + HID)
+      Verifikasi: `GET /checklist/detail/{hid}` → `result` tidak `null`, status `wait kaur`.

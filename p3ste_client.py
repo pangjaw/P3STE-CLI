@@ -511,13 +511,34 @@ class P3SteClient:
                 pass
 
         # 3. Verifikasi langsung ke master database KAI via WO checklist probe (jika hid tersedia)
+        #    Probe harus NON-DESTRUKTIF: bawa kembali evaluasi/jam/pnc agar tidak menimpa data.
         if hid:
             try:
+                det = self.get_checklist_detail(hid)
+                det_content = det.get("content", {}) or {}
+                existing_eval = None
+                for key in ("result", "change_component", "identification_problem", "plan_problem"):
+                    if det_content.get(key) is not None:
+                        if existing_eval is None:
+                            existing_eval = {}
+                        existing_eval[key] = det_content[key]
+                oc = det_content.get("order_confirmation")
+                pnc = det_content.get("pnc")
+                if not existing_eval:
+                    # Tanpa evaluasi yang sudah tersimpan, jangan kirim save parsial.
+                    return None
                 test_ppka = {
                     "type": "organic",
                     "nipp": target_nipp
                 }
-                save_res = self.save_checklist(checklist_header_id=hid, checklist_items=[], ppka=test_ppka)
+                save_res = self.save_checklist(
+                    checklist_header_id=hid,
+                    checklist_items=[],
+                    ppka=test_ppka,
+                    evaluation=existing_eval,
+                    order_confirmation=oc,
+                    pnc=pnc
+                )
                 if save_res.get("status") == 200:
                     det = self.get_checklist_detail(hid)
                     saved_ppka = det.get("content", {}).get("ppka")

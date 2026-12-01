@@ -663,11 +663,20 @@ def handle_form_checklist_menu(client, default_hid=None, default_info=None):
             if konf_up == 'Y':
                 print(f"\n [*] Mengunggah foto ke https://api.kai.id/p3ste/checklist/save ...")
                 user_nipp = str(client.user_data.get("nipp") or "72347") if client.user_data else "72347"
+                det = client.get_checklist_detail(hid).get("content", {}) or {}
+                existing_eval = None
+                for key in ("result", "change_component", "identification_problem", "plan_problem"):
+                    if det.get(key) is not None:
+                        if existing_eval is None:
+                            existing_eval = {}
+                        existing_eval[key] = det[key]
                 up_res = client.save_checklist(
                     checklist_header_id=hid,
                     checklist_items=[],
                     image_kegiatan=images_payload,
-                    pnc=[user_nipp]
+                    pnc=det.get("pnc") or [user_nipp],
+                    evaluation=existing_eval,
+                    order_confirmation=det.get("order_confirmation")
                 )
                 if up_res.get("status") == 200:
                     print(f"\n [🏆] BERHASIL! {len(images_payload)} foto dokumentasi terkirim ke server P3-STE!")
@@ -1075,7 +1084,19 @@ def main():
                                 to_save, stats = checklist_form.auto_fill_results(flat_all, fill_text_defaults=False)
                                 if to_save:
                                     print(f" [*] Mengirim data auto-fill ({len(to_save)} butir checklist) ke server...")
-                                    res_save = client.save_checklist(hid, to_save)
+                                    det = client.get_checklist_detail(hid).get("content", {}) or {}
+                                    existing_eval = None
+                                    for key in ("result", "change_component", "identification_problem", "plan_problem"):
+                                        if det.get(key) is not None:
+                                            if existing_eval is None:
+                                                existing_eval = {}
+                                            existing_eval[key] = det[key]
+                                    res_save = client.save_checklist(
+                                        hid, to_save,
+                                        evaluation=existing_eval,
+                                        order_confirmation=det.get("order_confirmation"),
+                                        pnc=det.get("pnc")
+                                    )
                                     if res_save.get("status") == 200:
                                         print(f" [+] Butir form checklist berhasil tersimpan!")
                                     else:
