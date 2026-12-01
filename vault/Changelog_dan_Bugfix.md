@@ -2,6 +2,48 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
+## 2026-12-01 — jam reset 06:00, HTTP 500 filter tanpa tanggal, tombol Refresh WO (SELESAI)
+
+Gejala/akar masalah:
+- Cache hit `woDetailCache` hanya render tabel + summary + foto, melewati sinkronisasi DOM form
+  (PPKA, Evaluasi, PNC, Jam/Tanggal) → kembali ke WO lama jam tertimpa `06:00` dari WO kosong.
+- Query KAI tanpa tanggal 9–26s vs 2.5s dengan tanggal → `timeout=30` mudah ReadTimeout → HTTP 500.
+- Parallel fetch halaman lanjutan tidak cek batas `total_from_kai`; 1 worker gagal menjatuhkan seluruh request.
+- Error HTTP disembunyikan (`Server API HTTP 500` tanpa pesan asli).
+- Kartu Daftar WO tidak punya tombol Refresh khusus.
+
+Solusi:
+- `app_gui.html`: ekstrak sinkronisasi form ke `applyActiveWODetailToUI(hid)`, dipanggil di cabang cache hit & miss;
+  error HTTP menyertakan `data.message`.
+- `p3ste_client.py`: `timeout=60` pada `/checklist` & worker paralel; `max_workers=2`;
+  tiap future dibungkus try/except (gagal per-halaman tidak menjatuhkan seluruh request).
+- `web_server.py`: `candidate_pages` dibatasi sesuai `total_from_kai` & halaman tersedia.
+- `app_gui.html`: tombol `🔄 Refresh` di kartu Daftar WO → `refreshWOList()` (clear cache + `loadWOs(true)`,
+  spin/disable, tanpa `init()`/reset form aktif).
+
+Verifikasi:
+- `python -m py_compile p3ste_client.py web_server.py` OK.
+- Extract `<script>` → `node --check` OK.
+- Perlu restart web server agar kode Python aktif.
+
+---
+
+## 2026-12-01 — jam reset ke 06:00 saat kembali ke WO + HTTP 500 filter tanggal kosong + refresh list WO (TAHAP A)
+
+Gejala:
+- Setelah Simpan WO A → buka WO B → kembali ke WO A, jam pekerjaan kembali ke `06:00` (bukan jam tersimpan).
+- Klik Filter saat kolom tanggal kosong memunculkan `Gagal memuat WO: Server API HTTP 500`.
+- Permintaan fitur: tombol Refresh khusus di kartu Daftar Lembar Perawatan (WO).
+
+Akar masalah:
+- `loadActiveWODetail` (`app_gui.html:1477-1484`) pada cabang cache hit `woDetailCache` hanya memanggil `renderTable()`, `updateWorkTimeSummary()`, dan `initAssetPhotos()` lalu `return`, sehingga blok sinkronisasi PPKA/Evaluasi/PNC/Jam (`1494-1640`) terlewati dan DOM tetap memakai jam WO sebelumnya (`06:00`).
+- Endpoint `/checklist` KAI tanpa `tanggal_program` jauh lebih lambat (terukur 2.52s dengan tanggal vs 9.8–26.1s tanpa tanggal), sangat dekat dengan `timeout=30` (`p3ste_client.py:192, 438`). Selain itu `web_server.py:226-233` memanggil 4 halaman paralel tanpa cek `total_from_kai` dan `p3ste_client.py:202` tidak tahan error/timeout parsial, serta `app_gui.html:1312` menyembunyikan `data.message`.
+- Kartu Daftar WO (`app_gui.html:74-79`) belum memiliki tombol refresh tersendiri (baru ada tombol refresh global `refreshData()` di header).
+
+Rencana: lihat `PLAN.md` (4 task) dan `PROGRESS.md`. Belum ada kode diubah.
+
+---
+
 ## 2026-12-01 — percepat load daftar & detail WO (SELESAI)
 
 Gejala/akar masalah:

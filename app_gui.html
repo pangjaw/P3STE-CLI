@@ -76,6 +76,7 @@
             <span>📑</span> Daftar Lembar Perawatan (WO)
           </h2>
           <span id="wo-count" class="text-[11px] bg-slate-700 px-2 py-0.5 rounded text-slate-300">0 WO</span>
+          <button id="btn-refresh-wo" onclick="refreshWOList()" title="Refresh daftar WO dari server KAI" class="text-[11px] px-2 py-0.5 rounded text-slate-300 hover:text-white hover:bg-slate-700 transition">🔄 Refresh</button>
         </div>
 
         <!-- Filter Status Tab Pills -->
@@ -1309,7 +1310,7 @@
           throw new Error(`Sesi berakhir. Silahkan login ulang dengan memilih akun di dropdown.`);
         }
         if (!res.ok) {
-          throw new Error(`Server API HTTP ${res.status}`);
+          throw new Error(`Server API HTTP ${res.status}${data?.message ? ': ' + data.message : ''}`);
         }
         if (!data.content) {
           throw new Error(`Gagal memuat WO: response tanpa data.`);
@@ -1470,6 +1471,160 @@
     let localPhotos = [];
     let serverPhotos = [];
 
+    function applyActiveWODetailToUI(hid) {
+      // 1. Sinkronisasi Data PPKA dari Server KAI atau LocalStorage
+      let ppkaData = activeDetail.ppka;
+      if (!ppkaData) {
+        try {
+          ppkaData = JSON.parse(localStorage.getItem('p3ste_ppka_' + hid));
+        } catch(e) {}
+      }
+
+      if (ppkaData) {
+        const isNonOrg = (ppkaData.type === 'non organic' || ppkaData.type === 'non_organic');
+        const typeRadio = document.querySelector(`input[name="ppka-type"][value="${isNonOrg ? 'non organic' : 'organic'}"]`);
+        if (typeRadio) typeRadio.checked = true;
+        togglePPKAType(isNonOrg ? 'non organic' : 'organic');
+
+        if (isNonOrg) {
+          if (document.getElementById('ppka-nonorg-name')) document.getElementById('ppka-nonorg-name').value = ppkaData.name || '';
+          if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = ppkaData.email || '-';
+        } else {
+          const nippVal = ppkaData.nipp || '';
+          if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = nippVal;
+          if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = ppkaData.name || '';
+          if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = ppkaData.position || 'PPKA Stasiun';
+          const nameEl = document.getElementById('ppka-name-display');
+          if (nameEl) {
+            const name = ppkaData.name || '';
+            const role = ppkaData.position || 'PPKA Stasiun';
+            if (name) {
+              nameEl.innerHTML = `<span class="text-emerald-400 font-bold">✓ ${name}</span> <span class="text-slate-400 text-[10px] block">${role}</span>`;
+              confirmedPPKAData = { nipp: nippVal, name: name, position: role };
+            } else if (nippVal) {
+              nameEl.innerHTML = `<span class="text-emerald-400 font-semibold">✓ PPKA NIPP: ${nippVal}</span>`;
+            } else {
+              nameEl.innerHTML = '';
+            }
+          }
+        }
+      } else {
+        const defaultRadio = document.querySelector('input[name="ppka-type"][value="organic"]');
+        if (defaultRadio) defaultRadio.checked = true;
+        togglePPKAType('organic');
+        if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = '';
+        if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = '';
+        if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = 'PPKA Stasiun';
+        if (document.getElementById('ppka-name-display')) document.getElementById('ppka-name-display').innerHTML = '';
+        if (document.getElementById('ppka-nonorg-name')) document.getElementById('ppka-nonorg-name').value = '';
+        if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = '-';
+      }
+
+      // 2. Sinkronisasi Data Evaluasi / Kegiatan (Hasil, Komponen, Masalah, Rencana)
+      let kegData = null;
+      if (activeDetail.result || activeDetail.change_component) {
+        kegData = {
+          result: activeDetail.result,
+          change_component: activeDetail.change_component,
+          identification_problem: activeDetail.identification_problem,
+          plan_problem: activeDetail.plan_problem
+        };
+      } else {
+        try {
+          kegData = JSON.parse(localStorage.getItem('p3ste_kegiatan_' + hid));
+        } catch(e) {}
+        if (kegData) log('[!] Evaluasi belum tersimpan di server KAI (hanya cache lokal). Simpan ulang WO ini.');
+      }
+
+      if (kegData) {
+        const resVal = String(kegData.result || 'baik').toLowerCase();
+        const radioRes = document.querySelector(`input[name="kegiatan-res-radio"][value="${resVal}"]`) || document.querySelector('input[name="kegiatan-res-radio"][value="baik"]');
+        if (radioRes) radioRes.checked = true;
+        if (document.getElementById('kegiatan-comp')) document.getElementById('kegiatan-comp').value = kegData.change_component || '-';
+        if (document.getElementById('kegiatan-ident')) document.getElementById('kegiatan-ident').value = kegData.identification_problem || '-';
+        if (document.getElementById('kegiatan-plan')) document.getElementById('kegiatan-plan').value = kegData.plan_problem || '-';
+      } else {
+        const radioBaik = document.querySelector('input[name="kegiatan-res-radio"][value="baik"]');
+        if (radioBaik) radioBaik.checked = true;
+        if (document.getElementById('kegiatan-comp')) document.getElementById('kegiatan-comp').value = '-';
+        if (document.getElementById('kegiatan-ident')) document.getElementById('kegiatan-ident').value = '-';
+        if (document.getElementById('kegiatan-plan')) document.getElementById('kegiatan-plan').value = '-';
+      }
+
+      // 2. Sinkronisasi Personil PNC dari Server (Jika WO sudah ada riwayat pengerjaan)
+      if (activeDetail.pnc && activeDetail.pnc.length > 0) {
+        const serverNipps = activeDetail.pnc.map(p => String(p.nipp));
+        const currentList = getStoredPNCList();
+        activeDetail.pnc.forEach(p => {
+          if (!currentList.some(u => String(u.nipp) === String(p.nipp))) {
+            currentList.push({
+              nipp: String(p.nipp),
+              name: p.name || `Petugas ${p.nipp}`,
+              role: 'PNC'
+            });
+          }
+        });
+        localStorage.setItem('p3ste_known_pnc', JSON.stringify(currentList));
+        saveSelectedPNC(serverNipps);
+        renderPNCWidget();
+      }
+
+      function normalizeWorkDateTime(raw) {
+        if (!raw) return null;
+        let s = String(raw).trim().replace('T', ' ');
+        if (s.endsWith('Z')) s = s.slice(0, -1);
+        const parts = s.split(' ');
+        const datePart = (parts[0] || '').trim();
+        const timePart = (parts[1] || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart) || timePart.length < 5) return null;
+        return { date: datePart, hm: timePart.substring(0, 5) };
+      }
+
+      // 3. Sinkronisasi Jam & Tanggal Pengerjaan dari Server jika ada riwayat
+      let ocList = activeDetail.order_confirmation;
+      if (ocList && !Array.isArray(ocList)) ocList = [ocList];
+      const hasOc = Array.isArray(ocList) && ocList.length > 0 && ocList.some(oc => oc && oc.actual_start_date);
+      if (hasOc) {
+        const candidates = ocList
+          .map(oc => ({ oc, norm: normalizeWorkDateTime(oc && oc.actual_start_date) }))
+          .filter(x => x.norm)
+          .sort((a, b) => (a.norm.date + ' ' + a.norm.hm).localeCompare(b.norm.date + ' ' + b.norm.hm));
+        const firstOc = candidates.length ? candidates[0].oc : null;
+        const firstNorm = candidates.length ? candidates[0].norm : null;
+        if (firstOc && firstNorm) {
+          if (firstNorm.date && document.getElementById('work-date')) {
+            document.getElementById('work-date').value = firstNorm.date;
+          }
+          if (firstNorm.hm && document.getElementById('work-start-time')) {
+            document.getElementById('work-start-time').value = firstNorm.hm;
+          }
+          if (firstOc.waktu_pekerjaan && document.getElementById('work-duration-min')) {
+            document.getElementById('work-duration-min').value = firstOc.waktu_pekerjaan;
+          }
+        }
+      } else if (String(activeDetail.status_checklist || 'new').toLowerCase() === 'new') {
+        // Auto-lanjut: jam mulai = jam selesai WO final terakhir yang disimpan + 1 menit
+        const nipp = (typeof loggedInUserNipp !== 'undefined' && loggedInUserNipp) ? loggedInUserNipp : '72347';
+        const lastEnd = localStorage.getItem('p3ste_last_end_' + nipp);
+        let startVal = '06:00';
+        const normLast = normalizeWorkDateTime(lastEnd);
+        if (normLast) {
+          const h = parseInt(normLast.hm.split(':')[0], 10) || 0;
+          const m = parseInt(normLast.hm.split(':')[1], 10) || 0;
+          let total = h * 60 + m + 1;
+          if (total >= 24 * 60) total = 24 * 60 - 1;
+          startVal = String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+        }
+        if (document.getElementById('work-start-time')) {
+          document.getElementById('work-start-time').value = startVal;
+        }
+      }
+
+      updateWorkTimeSummary();
+
+      // 4. Inisialisasi & Render Foto Per Aset (Sinkronisasi Server KAI + Pilihan Manual & Folder)
+    }
+
     async function loadActiveWODetail(hid, forceRefresh = false) {
       const tbody = document.getElementById('checklist-body');
       const cached = woDetailCache.get(String(hid));
@@ -1478,8 +1633,7 @@
         currentItems = cached.data.items || [];
         activeDetail = cached.data.detail || {};
         renderTable();
-        updateWorkTimeSummary();
-        initAssetPhotos();
+        applyActiveWODetailToUI(hid);
         return;
       }
       tbody.innerHTML = '<tr><td colspan="8" class="py-4 text-center text-slate-500">Mengambil butir checklist dari server...</td></tr>';
@@ -1491,158 +1645,7 @@
         activeDetail = data.detail || {};
         renderTable();
 
-        // 1. Sinkronisasi Data PPKA dari Server KAI atau LocalStorage
-        let ppkaData = activeDetail.ppka;
-        if (!ppkaData) {
-          try {
-            ppkaData = JSON.parse(localStorage.getItem('p3ste_ppka_' + hid));
-          } catch(e) {}
-        }
-
-        if (ppkaData) {
-          const isNonOrg = (ppkaData.type === 'non organic' || ppkaData.type === 'non_organic');
-          const typeRadio = document.querySelector(`input[name="ppka-type"][value="${isNonOrg ? 'non organic' : 'organic'}"]`);
-          if (typeRadio) typeRadio.checked = true;
-          togglePPKAType(isNonOrg ? 'non organic' : 'organic');
-
-          if (isNonOrg) {
-            if (document.getElementById('ppka-nonorg-name')) document.getElementById('ppka-nonorg-name').value = ppkaData.name || '';
-            if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = ppkaData.email || '-';
-          } else {
-            const nippVal = ppkaData.nipp || '';
-            if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = nippVal;
-            if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = ppkaData.name || '';
-            if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = ppkaData.position || 'PPKA Stasiun';
-            const nameEl = document.getElementById('ppka-name-display');
-            if (nameEl) {
-              const name = ppkaData.name || '';
-              const role = ppkaData.position || 'PPKA Stasiun';
-              if (name) {
-                nameEl.innerHTML = `<span class="text-emerald-400 font-bold">✓ ${name}</span> <span class="text-slate-400 text-[10px] block">${role}</span>`;
-                confirmedPPKAData = { nipp: nippVal, name: name, position: role };
-              } else if (nippVal) {
-                nameEl.innerHTML = `<span class="text-emerald-400 font-semibold">✓ PPKA NIPP: ${nippVal}</span>`;
-              } else {
-                nameEl.innerHTML = '';
-              }
-            }
-          }
-        } else {
-          const defaultRadio = document.querySelector('input[name="ppka-type"][value="organic"]');
-          if (defaultRadio) defaultRadio.checked = true;
-          togglePPKAType('organic');
-          if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = '';
-          if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = '';
-          if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = 'PPKA Stasiun';
-          if (document.getElementById('ppka-name-display')) document.getElementById('ppka-name-display').innerHTML = '';
-          if (document.getElementById('ppka-nonorg-name')) document.getElementById('ppka-nonorg-name').value = '';
-          if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = '-';
-        }
-
-        // 2. Sinkronisasi Data Evaluasi / Kegiatan (Hasil, Komponen, Masalah, Rencana)
-        let kegData = null;
-        if (activeDetail.result || activeDetail.change_component) {
-          kegData = {
-            result: activeDetail.result,
-            change_component: activeDetail.change_component,
-            identification_problem: activeDetail.identification_problem,
-            plan_problem: activeDetail.plan_problem
-          };
-        } else {
-          try {
-            kegData = JSON.parse(localStorage.getItem('p3ste_kegiatan_' + hid));
-          } catch(e) {}
-          if (kegData) log('[!] Evaluasi belum tersimpan di server KAI (hanya cache lokal). Simpan ulang WO ini.');
-        }
-
-        if (kegData) {
-          const resVal = String(kegData.result || 'baik').toLowerCase();
-          const radioRes = document.querySelector(`input[name="kegiatan-res-radio"][value="${resVal}"]`) || document.querySelector('input[name="kegiatan-res-radio"][value="baik"]');
-          if (radioRes) radioRes.checked = true;
-          if (document.getElementById('kegiatan-comp')) document.getElementById('kegiatan-comp').value = kegData.change_component || '-';
-          if (document.getElementById('kegiatan-ident')) document.getElementById('kegiatan-ident').value = kegData.identification_problem || '-';
-          if (document.getElementById('kegiatan-plan')) document.getElementById('kegiatan-plan').value = kegData.plan_problem || '-';
-        } else {
-          const radioBaik = document.querySelector('input[name="kegiatan-res-radio"][value="baik"]');
-          if (radioBaik) radioBaik.checked = true;
-          if (document.getElementById('kegiatan-comp')) document.getElementById('kegiatan-comp').value = '-';
-          if (document.getElementById('kegiatan-ident')) document.getElementById('kegiatan-ident').value = '-';
-          if (document.getElementById('kegiatan-plan')) document.getElementById('kegiatan-plan').value = '-';
-        }
-
-        // 2. Sinkronisasi Personil PNC dari Server (Jika WO sudah ada riwayat pengerjaan)
-        if (activeDetail.pnc && activeDetail.pnc.length > 0) {
-          const serverNipps = activeDetail.pnc.map(p => String(p.nipp));
-          const currentList = getStoredPNCList();
-          activeDetail.pnc.forEach(p => {
-            if (!currentList.some(u => String(u.nipp) === String(p.nipp))) {
-              currentList.push({
-                nipp: String(p.nipp),
-                name: p.name || `Petugas ${p.nipp}`,
-                role: 'PNC'
-              });
-            }
-          });
-          localStorage.setItem('p3ste_known_pnc', JSON.stringify(currentList));
-          saveSelectedPNC(serverNipps);
-          renderPNCWidget();
-        }
-
-        function normalizeWorkDateTime(raw) {
-          if (!raw) return null;
-          let s = String(raw).trim().replace('T', ' ');
-          if (s.endsWith('Z')) s = s.slice(0, -1);
-          const parts = s.split(' ');
-          const datePart = (parts[0] || '').trim();
-          const timePart = (parts[1] || '').trim();
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart) || timePart.length < 5) return null;
-          return { date: datePart, hm: timePart.substring(0, 5) };
-        }
-
-        // 3. Sinkronisasi Jam & Tanggal Pengerjaan dari Server jika ada riwayat
-        let ocList = activeDetail.order_confirmation;
-        if (ocList && !Array.isArray(ocList)) ocList = [ocList];
-        const hasOc = Array.isArray(ocList) && ocList.length > 0 && ocList.some(oc => oc && oc.actual_start_date);
-        if (hasOc) {
-          const candidates = ocList
-            .map(oc => ({ oc, norm: normalizeWorkDateTime(oc && oc.actual_start_date) }))
-            .filter(x => x.norm)
-            .sort((a, b) => (a.norm.date + ' ' + a.norm.hm).localeCompare(b.norm.date + ' ' + b.norm.hm));
-          const firstOc = candidates.length ? candidates[0].oc : null;
-          const firstNorm = candidates.length ? candidates[0].norm : null;
-          if (firstOc && firstNorm) {
-            if (firstNorm.date && document.getElementById('work-date')) {
-              document.getElementById('work-date').value = firstNorm.date;
-            }
-            if (firstNorm.hm && document.getElementById('work-start-time')) {
-              document.getElementById('work-start-time').value = firstNorm.hm;
-            }
-            if (firstOc.waktu_pekerjaan && document.getElementById('work-duration-min')) {
-              document.getElementById('work-duration-min').value = firstOc.waktu_pekerjaan;
-            }
-          }
-        } else if (String(activeDetail.status_checklist || 'new').toLowerCase() === 'new') {
-          // Auto-lanjut: jam mulai = jam selesai WO final terakhir yang disimpan + 1 menit
-          const nipp = (typeof loggedInUserNipp !== 'undefined' && loggedInUserNipp) ? loggedInUserNipp : '72347';
-          const lastEnd = localStorage.getItem('p3ste_last_end_' + nipp);
-          let startVal = '06:00';
-          const normLast = normalizeWorkDateTime(lastEnd);
-          if (normLast) {
-            const h = parseInt(normLast.hm.split(':')[0], 10) || 0;
-            const m = parseInt(normLast.hm.split(':')[1], 10) || 0;
-            let total = h * 60 + m + 1;
-            if (total >= 24 * 60) total = 24 * 60 - 1;
-            startVal = String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
-          }
-          if (document.getElementById('work-start-time')) {
-            document.getElementById('work-start-time').value = startVal;
-          }
-        }
-
-        updateWorkTimeSummary();
-
-        // 4. Inisialisasi & Render Foto Per Aset (Sinkronisasi Server KAI + Pilihan Manual & Folder)
-        initAssetPhotos();
+        applyActiveWODetailToUI(hid);
       } catch (e) {
         tbody.innerHTML = `<tr><td colspan="8" class="py-4 text-center text-red-400">Error: ${e.message}</td></tr>`;
       }
@@ -3234,6 +3237,31 @@
       div.innerText = `[${timeStr}] ${msg}`;
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
+    }
+
+    async function refreshWOList() {
+      if (!sessionChosen) {
+        document.getElementById('account-dropdown-menu')?.classList.remove('hidden');
+        log('[!] Silahkan login dahulu.');
+        return;
+      }
+      const btn = document.getElementById('btn-refresh-wo');
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-50', 'animate-spin');
+      }
+      try {
+        clearWOCacheForAccount();
+        await loadWOs(true);
+        log('[🔄] Daftar WO berhasil disegarkan dari server KAI.');
+      } catch (e) {
+        log(`[!] Gagal refresh daftar WO: ${e.message}`);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-50', 'animate-spin');
+        }
+      }
     }
 
     function refreshData() {

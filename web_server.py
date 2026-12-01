@@ -222,9 +222,11 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 total_from_kai = res.get('content', {}).get('total', 0) or 0
                 pages_checked = 1
 
-                # Jika filter aktif dan belum cukup, ambil halaman page+1..page+4 paralel
+                # Jika filter aktif dan belum cukup, ambil halaman lanjutan paralel
                 if type_filter and type_filter in ['pemeriksaan', 'perawatan'] and len(raw_items) < limit:
-                    candidate_pages = list(range(page + 1, page + max_pages))
+                    first_items = res.get('content', {}).get('data', [])
+                    max_page_avail = max(1, (total_from_kai + limit - 1) // limit) if total_from_kai else (page if first_items else page - 1)
+                    candidate_pages = [p for p in range(page + 1, page + max_pages) if p <= max_page_avail]
                     pages_res = client.get_daftar_perawatan_pages_parallel(
                         candidate_pages,
                         status=status_int,

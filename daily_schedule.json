@@ -1615,6 +1615,94 @@
       "start": "2026-11-30 15:52:00",
       "end": "2026-11-30 16:07:00",
       "duration": 15
+    },
+    {
+      "wo_id": "958517",
+      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI LUAR STASIUN 1 BULANAN",
+      "funcloc": "TLK10784",
+      "start": "2026-11-30 16:08:00",
+      "end": "2026-11-30 16:23:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "958517",
+      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI LUAR STASIUN 1 BULANAN",
+      "funcloc": "TLK10920",
+      "start": "2026-11-30 16:24:00",
+      "end": "2026-11-30 16:39:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "958518",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11795",
+      "start": "2026-11-30 16:40:00",
+      "end": "2026-11-30 16:55:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "958518",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11829",
+      "start": "2026-11-30 16:56:00",
+      "end": "2026-11-30 17:11:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "958518",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11848",
+      "start": "2026-11-30 17:12:00",
+      "end": "2026-11-30 17:27:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "958519",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11862",
+      "start": "2026-11-30 17:28:00",
+      "end": "2026-11-30 17:43:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "958519",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11871",
+      "start": "2026-11-30 17:44:00",
+      "end": "2026-11-30 17:59:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "958519",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11880",
+      "start": "2026-11-30 18:00:00",
+      "end": "2026-11-30 18:15:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "958520",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11802",
+      "start": "2026-11-30 18:16:00",
+      "end": "2026-11-30 18:31:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "958520",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11837",
+      "start": "2026-11-30 18:32:00",
+      "end": "2026-11-30 18:47:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "958520",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11855",
+      "start": "2026-11-30 18:48:00",
+      "end": "2026-11-30 19:03:00",
+      "duration": 15
     }
   ]
 }

@@ -189,18 +189,21 @@ class P3SteClient:
                 if tanggal_program:
                     params["tanggal_program"] = str(tanggal_program)
                 resp = self._request_via_session(
-                    session, "GET", url, params=params, timeout=30
+                    session, "GET", url, params=params, timeout=60
                 )
                 return page, resp.json()
             finally:
                 session.close()
 
         results = {}
-        with ThreadPoolExecutor(max_workers=4) as ex:
+        with ThreadPoolExecutor(max_workers=2) as ex:
             futures = [ex.submit(fetch, p) for p in pages]
             for fut in futures:
-                page, res = fut.result()
-                results[page] = res
+                try:
+                    page, res = fut.result()
+                    results[page] = res
+                except Exception as e:
+                    print(f"[WARN] parallel page fetch failed: {e}")
         return results
 
     def load_session(self):
@@ -435,7 +438,7 @@ class P3SteClient:
         if end_date:
             params["end_date"] = str(end_date)
 
-        resp = self.request_with_retry("GET", url, params=params, timeout=30)
+        resp = self.request_with_retry("GET", url, params=params, timeout=60)
         return resp.json()
 
     def get_content_checklist(self, checklist_header_id):
