@@ -1623,6 +1623,7 @@
       updateWorkTimeSummary();
 
       // 4. Inisialisasi & Render Foto Per Aset (Sinkronisasi Server KAI + Pilihan Manual & Folder)
+      initAssetPhotos();
     }
 
     async function loadActiveWODetail(hid, forceRefresh = false) {
@@ -3090,13 +3091,15 @@
 
       const allFilledPhotos = Object.values(assetPhotosState);
       const isGlobalPhoto = photoUploadMode === 'global';
+      const localCount = allFilledPhotos.filter(p => p.source === 'local').length;
       const imagesPayload = allFilledPhotos
+        .filter(p => p.b64 || (p.rawUrl && !String(p.rawUrl).startsWith('/')))
         .map(p => ({
           funcloc: (isGlobalPhoto || p.funcloc === 'GLOBAL' || !p.funcloc) ? null : (p.funcloc || p.slotFuncloc),
           progress: p.progress,
-          image: p.source === 'local' ? p.b64 : (p.rawUrl || p.url)
+          image: p.b64 || p.rawUrl
         }));
-      log(`[FOTO] Mengirim ${imagesPayload.length} foto (${allFilledPhotos.length} lokal) ke server.`);
+      log(`[FOTO] Mengirim ${imagesPayload.length} foto (${localCount} lokal) ke server.`);
       if (allFilledPhotos.length > 0 && imagesPayload.length === 0) {
         log('[FOTO][PERINGATAN] 0 foto dikirim padahal ada foto lokal — periksa state foto.');
       }
@@ -3128,10 +3131,7 @@
             const _nipp = (typeof loggedInUserNipp !== 'undefined' && loggedInUserNipp) ? loggedInUserNipp : '72347';
             localStorage.setItem('p3ste_last_end_' + _nipp, lastEndTime);
           }
-          if (imagesPayload.length > 0) {
-            allFilledPhotos.forEach(p => {
-              p.source = 'server';
-            });
+          if (imagesPayload.length > 0 && localCount > 0) {
             renderAssetPhotoGrid();
           }
           if (allFilledPhotos.length > 0 && imagesPayload.length === 0) {

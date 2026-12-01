@@ -2,6 +2,45 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
+## 2026-12-01 — error BlobToImage upload foto & pulihkan initAssetPhotos (SELESAI)
+
+Gejala/akar masalah:
+- Refactor `applyActiveWODetailToUI` kehilangan pemanggilan `initAssetPhotos()` → `assetPhotosState`
+  tidak di-reset saat pindah WO / setelah simpan.
+- Mutasi `p.source = 'server'` tanpa `rawUrl` + fallback `p.url` relatif (`/api/photo-file?...`,
+  `/api/proxy-image?...`) terkirim sebagai base64 image ke KAI → Imagick
+  `no decode delegate for this image format '' @ error/blob.c/BlobToImage/481`.
+- Tidak ada validasi image di `/api/save-checklist` (`web_server.py`).
+
+Solusi:
+- `app_gui.html`: kembalikan `initAssetPhotos();` di akhir `applyActiveWODetailToUI(hid)`.
+- `app_gui.html`: `imagesPayload` prioritaskan `p.b64`, filter URL relatif, hitung `localCount`
+  dari `p.source === 'local'`, hapus mutasi `source='server'` tanpa `rawUrl`.
+- `web_server.py`: `/api/save-checklist` tolak URL relatif/data kosong dengan HTTP 400;
+  decode base64 valid + `PIL.Image.open`, normalisasi non-JPEG ke JPEG sebelum kirim ke KAI.
+
+Verifikasi:
+- `python -m py_compile web_server.py` OK.
+- Extract `<script>` → `node --check` OK; `initAssetPhotos()` dipanggil di `applyActiveWODetailToUI`.
+- Uji validasi: JPEG valid diterima, base64 invalid/URL relatif ditolak.
+- Perlu restart web server agar kode Python aktif.
+
+---
+
+## 2026-12-01 — gagal simpan foto (`BlobToImage` format kosong) + `initAssetPhotos` hilang (TAHAP A)
+
+Gejala:
+- Saat simpan DRAFT dengan 6 foto: `Gagal simpan: no decode delegate for this image format '' @ error/blob.c/BlobToImage/481` dari server KAI.
+
+Akar masalah:
+- Di `app_gui.html:1625-1626`, pemanggilan `initAssetPhotos();` hilang dari `applyActiveWODetailToUI(hid)` saat refactor cache WO, sehingga `assetPhotosState` tidak pernah di-reset/disinkronkan saat pindah WO maupun setelah simpan (`3141, 3144`).
+- `saveChecklist` (`3129-3131`) mengubah `p.source = 'server'` tanpa mengisi `p.rawUrl`. Pada simpan ulang/pindah WO, `3097` (`p.rawUrl || p.url`) mengirim path relatif `/api/photo-file?path=...` (atau `/api/proxy-image?...`).
+- `web_server.py:604-621` hanya menangani URL `http://`/`https://` dan data URL (`,`), lalu meloloskan string `/api/...` apa adanya sebagai base64 `image` ke API KAI (dan tidak memvalidasi image bytes), sehingga ImageMagick di KAI gagal mendecode blob.
+
+Rencana: lihat `PLAN.md` (3 task) dan `PROGRESS.md`. Belum ada kode diubah.
+
+---
+
 ## 2026-12-01 — jam reset 06:00, HTTP 500 filter tanpa tanggal, tombol Refresh WO (SELESAI)
 
 Gejala/akar masalah:

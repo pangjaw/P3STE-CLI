@@ -601,6 +601,9 @@ class P3SteHandler(BaseHTTPRequestHandler):
                     formatted_images = []
                     for img_obj in images:
                         raw_b64 = img_obj.get('image', '')
+                        if raw_b64.startswith('/api/') or not raw_b64:
+                            self.send_json({'status': 400, 'message': 'Foto tidak valid: URL relatif atau data kosong.'}, status=400)
+                            return
                         if raw_b64.startswith('http://') or raw_b64.startswith('https://'):
                             try:
                                 f_res = client.request_with_retry('GET', raw_b64, timeout=20)
@@ -612,13 +615,34 @@ class P3SteHandler(BaseHTTPRequestHandler):
                                 continue
                         elif ',' in raw_b64:
                             raw_b64 = raw_b64.split(',', 1)[1]
-                    
-                        if raw_b64:
-                            formatted_images.append({
-                                'funcloc': img_obj.get('funcloc'),
-                                'progress': int(img_obj.get('progress', 0)),
-                                'image': raw_b64
-                            })
+
+                        # Validasi base64 + format gambar sebelum kirim ke KAI
+                        try:
+                            img_bytes = base64.b64decode(raw_b64, validate=True)
+                            if not img_bytes:
+                                raise ValueError('empty')
+                            try:
+                                from PIL import Image
+                                im = Image.open(__import__('io').BytesIO(img_bytes))
+                                fmt = (im.format or '').upper()
+                                if fmt != 'JPEG':
+                                    if im.mode in ('RGBA', 'P'):
+                                        im = im.convert('RGB')
+                                    _buf = __import__('io').BytesIO()
+                                    im.save(_buf, format='JPEG', quality=82)
+                                    img_bytes = _buf.getvalue()
+                            except ImportError:
+                                pass
+                            raw_b64 = base64.b64encode(img_bytes).decode('utf-8')
+                        except Exception:
+                            self.send_json({'status': 400, 'message': 'Foto tidak valid: base64 bukan gambar yang dapat dibaca.'}, status=400)
+                            return
+
+                        formatted_images.append({
+                            'funcloc': img_obj.get('funcloc'),
+                            'progress': int(img_obj.get('progress', 0)),
+                            'image': raw_b64
+                        })
 
                 try:
                     res = client.save_checklist(
