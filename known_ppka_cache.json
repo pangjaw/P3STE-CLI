@@ -46,5 +46,23 @@
     "name": "RAIHAN",
     "position": "PPKA Stasiun",
     "work_location": "Stasiun"
+  },
+  "49233": {
+    "nipp": "49233",
+    "name": "JANU KURNI ANDI",
+    "position": "Pengatur Perjalanan Kereta Api",
+    "work_location": "Stasiun"
+  },
+  "42331": {
+    "nipp": "42331",
+    "name": "BASUKI RAHMAT",
+    "position": "S Wakil Kepala Stasiun Besar 8",
+    "work_location": "Stasiun"
+  },
+  "48358": {
+    "nipp": "48358",
+    "name": "TRI ANDANG SURYONO",
+    "position": "S Kepala Stasiun Kelas 3",
+    "work_location": "Stasiun"
   }
 }

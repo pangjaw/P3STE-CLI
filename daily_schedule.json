@@ -1,19 +1,11 @@
 {
   "2026-10-20": [
     {
-      "wo_id": "910583",
-      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
-      "funcloc": "AXL11526",
+      "wo_id": "913865",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11755",
       "start": "2026-10-20 06:00:00",
       "end": "2026-10-20 06:15:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910583",
-      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
-      "funcloc": "AXL11527",
-      "start": "2026-10-20 06:16:00",
-      "end": "2026-10-20 06:31:00",
       "duration": 15
     },
     {
@@ -49,83 +41,11 @@
       "duration": 15
     },
     {
-      "wo_id": "910587",
-      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
-      "funcloc": "AXL11535",
-      "start": "2026-10-20 07:35:00",
-      "end": "2026-10-20 07:50:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910536",
-      "wo_title": "PERAWATAN PERALATAN DALAM PERSINYALAN ELEKTRIK 1 BULANAN",
-      "funcloc": "INB10532",
-      "start": "2026-10-20 07:35:00",
-      "end": "2026-10-20 07:50:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910590",
-      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
-      "funcloc": "AXL11538",
-      "start": "2026-10-20 07:35:00",
-      "end": "2026-10-20 07:50:00",
-      "duration": 15
-    },
-    {
       "wo_id": "910693",
       "wo_title": "PERAWATAN PERALATAN PINTU PERLINTASAN 1 BULANAN",
       "funcloc": "JPL10502",
       "start": "2026-10-20 07:35:00",
       "end": "2026-10-20 07:50:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910694",
-      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI PINTU PERLINTASAN 1 BULANAN",
-      "funcloc": "JPL10491",
-      "start": "2026-10-20 07:35:00",
-      "end": "2026-10-20 07:50:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910587",
-      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
-      "funcloc": "AXL11532",
-      "start": "2026-10-20 07:51:00",
-      "end": "2026-10-20 08:06:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910536",
-      "wo_title": "PERAWATAN PERALATAN DALAM PERSINYALAN ELEKTRIK 1 BULANAN",
-      "funcloc": "TRA11229",
-      "start": "2026-10-20 07:51:00",
-      "end": "2026-10-20 08:06:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910590",
-      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
-      "funcloc": "AXL11539",
-      "start": "2026-10-20 07:51:00",
-      "end": "2026-10-20 08:06:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910694",
-      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI PINTU PERLINTASAN 1 BULANAN",
-      "funcloc": "JPL10508",
-      "start": "2026-10-20 07:51:00",
-      "end": "2026-10-20 08:06:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910695",
-      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
-      "funcloc": "TRA11353",
-      "start": "2026-10-20 07:51:00",
-      "end": "2026-10-20 08:06:00",
       "duration": 15
     },
     {
@@ -137,51 +57,11 @@
       "duration": 15
     },
     {
-      "wo_id": "910530",
-      "wo_title": "PERAWATAN CATU DAYA 1 BULANAN (BTT)",
-      "funcloc": "CDA10147",
-      "start": "2026-10-20 08:00:00",
-      "end": "2026-10-20 08:15:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910587",
-      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
-      "funcloc": "AXL11533",
-      "start": "2026-10-20 08:07:00",
-      "end": "2026-10-20 08:22:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910536",
-      "wo_title": "PERAWATAN PERALATAN DALAM PERSINYALAN ELEKTRIK 1 BULANAN",
-      "funcloc": "TRA11573",
-      "start": "2026-10-20 08:07:00",
-      "end": "2026-10-20 08:22:00",
-      "duration": 15
-    },
-    {
       "wo_id": "913858",
       "wo_title": "PERAWATAN WESEL ELEKTRIK 2 MINGGUAN",
       "funcloc": "WSL11098",
       "start": "2026-10-20 08:07:00",
       "end": "2026-10-20 08:22:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910530",
-      "wo_title": "PERAWATAN CATU DAYA 1 BULANAN (BTT)",
-      "funcloc": "CDA10253",
-      "start": "2026-10-20 08:16:00",
-      "end": "2026-10-20 08:31:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910587",
-      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
-      "funcloc": "AXL11534",
-      "start": "2026-10-20 08:23:00",
-      "end": "2026-10-20 08:38:00",
       "duration": 15
     },
     {
@@ -193,30 +73,6 @@
       "duration": 15
     },
     {
-      "wo_id": "913859",
-      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
-      "funcloc": "SIN11741",
-      "start": "2026-10-20 08:23:00",
-      "end": "2026-10-20 08:38:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "913862",
-      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
-      "funcloc": "SIN11743",
-      "start": "2026-10-20 08:23:00",
-      "end": "2026-10-20 08:38:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "910530",
-      "wo_title": "PERAWATAN CATU DAYA 1 BULANAN (BTT)",
-      "funcloc": "CDA10392",
-      "start": "2026-10-20 08:32:00",
-      "end": "2026-10-20 08:47:00",
-      "duration": 15
-    },
-    {
       "wo_id": "913858",
       "wo_title": "PERAWATAN WESEL ELEKTRIK 2 MINGGUAN",
       "funcloc": "WSL11100",
@@ -225,43 +81,299 @@
       "duration": 15
     },
     {
-      "wo_id": "913859",
-      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
-      "funcloc": "SIN11742",
-      "start": "2026-10-20 08:39:00",
-      "end": "2026-10-20 08:54:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "913862",
-      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
-      "funcloc": "SIN11744",
-      "start": "2026-10-20 08:39:00",
-      "end": "2026-10-20 08:54:00",
-      "duration": 15
-    },
-    {
-      "wo_id": "913862",
-      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
-      "funcloc": "SIN11745",
+      "wo_id": "910530",
+      "wo_title": "PERAWATAN CATU DAYA 1 BULANAN",
+      "funcloc": "CDA10392",
       "start": "2026-10-20 08:55:00",
       "end": "2026-10-20 09:10:00",
       "duration": 15
     },
     {
-      "wo_id": "913862",
-      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
-      "funcloc": "SIN11746",
+      "wo_id": "910530",
+      "wo_title": "PERAWATAN CATU DAYA 1 BULANAN",
+      "funcloc": "CDA10147",
       "start": "2026-10-20 09:11:00",
       "end": "2026-10-20 09:26:00",
       "duration": 15
     },
     {
+      "wo_id": "910530",
+      "wo_title": "PERAWATAN CATU DAYA 1 BULANAN",
+      "funcloc": "CDA10253",
+      "start": "2026-10-20 09:27:00",
+      "end": "2026-10-20 09:42:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "910536",
+      "wo_title": "PERAWATAN PERALATAN DALAM PERSINYALAN ELEKTRIK 1 BULANAN",
+      "funcloc": "INB10532",
+      "start": "2026-10-20 09:43:00",
+      "end": "2026-10-20 09:45:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910536",
+      "wo_title": "PERAWATAN PERALATAN DALAM PERSINYALAN ELEKTRIK 1 BULANAN",
+      "funcloc": "TRA11229",
+      "start": "2026-10-20 09:46:00",
+      "end": "2026-10-20 09:48:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910536",
+      "wo_title": "PERAWATAN PERALATAN DALAM PERSINYALAN ELEKTRIK 1 BULANAN",
+      "funcloc": "TRA11573",
+      "start": "2026-10-20 09:49:00",
+      "end": "2026-10-20 09:51:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910540",
+      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI STASIUN 1 BULANAN",
+      "funcloc": "TLK10670",
+      "start": "2026-10-20 09:52:00",
+      "end": "2026-10-20 09:58:00",
+      "duration": 6
+    },
+    {
+      "wo_id": "910540",
+      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI STASIUN 1 BULANAN",
+      "funcloc": "TLK10745",
+      "start": "2026-10-20 09:59:00",
+      "end": "2026-10-20 10:05:00",
+      "duration": 6
+    },
+    {
+      "wo_id": "910540",
+      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI STASIUN 1 BULANAN",
+      "funcloc": "TLK10749",
+      "start": "2026-10-20 10:06:00",
+      "end": "2026-10-20 10:12:00",
+      "duration": 6
+    },
+    {
+      "wo_id": "910583",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11526",
+      "start": "2026-10-20 10:13:00",
+      "end": "2026-10-20 10:15:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910583",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11527",
+      "start": "2026-10-20 10:16:00",
+      "end": "2026-10-20 10:18:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910587",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11535",
+      "start": "2026-10-20 10:19:00",
+      "end": "2026-10-20 10:21:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910587",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11532",
+      "start": "2026-10-20 10:22:00",
+      "end": "2026-10-20 10:24:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910587",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11533",
+      "start": "2026-10-20 10:25:00",
+      "end": "2026-10-20 10:27:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910587",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11534",
+      "start": "2026-10-20 10:28:00",
+      "end": "2026-10-20 10:30:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910590",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11538",
+      "start": "2026-10-20 10:31:00",
+      "end": "2026-10-20 10:33:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910590",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11539",
+      "start": "2026-10-20 10:34:00",
+      "end": "2026-10-20 10:36:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910694",
+      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI PINTU PERLINTASAN 1 BULANAN",
+      "funcloc": "JPL10508",
+      "start": "2026-10-20 10:37:00",
+      "end": "2026-10-20 10:39:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910694",
+      "wo_title": "PERAWATAN PERALATAN TELEKOMUNIKASI DI PINTU PERLINTASAN 1 BULANAN",
+      "funcloc": "JPL10491",
+      "start": "2026-10-20 10:40:00",
+      "end": "2026-10-20 10:42:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "910695",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11353",
+      "start": "2026-10-20 10:43:00",
+      "end": "2026-10-20 10:45:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913859",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11741",
+      "start": "2026-10-20 10:46:00",
+      "end": "2026-10-20 10:48:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913859",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11742",
+      "start": "2026-10-20 10:49:00",
+      "end": "2026-10-20 10:51:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913862",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11743",
+      "start": "2026-10-20 10:52:00",
+      "end": "2026-10-20 10:54:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913862",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11744",
+      "start": "2026-10-20 10:55:00",
+      "end": "2026-10-20 10:57:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913862",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11745",
+      "start": "2026-10-20 10:58:00",
+      "end": "2026-10-20 11:00:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913862",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11746",
+      "start": "2026-10-20 11:01:00",
+      "end": "2026-10-20 11:03:00",
+      "duration": 2
+    },
+    {
       "wo_id": "913862",
       "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
       "funcloc": "SIN11747",
-      "start": "2026-10-20 09:27:00",
-      "end": "2026-10-20 09:42:00",
+      "start": "2026-10-20 11:04:00",
+      "end": "2026-10-20 11:06:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913864",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11748",
+      "start": "2026-10-20 11:07:00",
+      "end": "2026-10-20 11:09:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913864",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11749",
+      "start": "2026-10-20 11:10:00",
+      "end": "2026-10-20 11:12:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913864",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11752",
+      "start": "2026-10-20 11:13:00",
+      "end": "2026-10-20 11:15:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913864",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11750",
+      "start": "2026-10-20 11:16:00",
+      "end": "2026-10-20 11:18:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913864",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11751",
+      "start": "2026-10-20 11:19:00",
+      "end": "2026-10-20 11:21:00",
+      "duration": 2
+    },
+    {
+      "wo_id": "913866",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11566",
+      "start": "2026-10-20 11:22:00",
+      "end": "2026-10-20 11:37:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "913866",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11563",
+      "start": "2026-10-20 11:38:00",
+      "end": "2026-10-20 11:53:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "913866",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11564",
+      "start": "2026-10-20 11:54:00",
+      "end": "2026-10-20 12:09:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "913866",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11567",
+      "start": "2026-10-20 12:10:00",
+      "end": "2026-10-20 12:25:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "913866",
+      "wo_title": "PERAWATAN AXLE COUNTER FRAUSCHER 1 BULANAN",
+      "funcloc": "AXL11565",
+      "start": "2026-10-20 12:26:00",
+      "end": "2026-10-20 12:41:00",
       "duration": 15
     }
   ],
@@ -1273,7 +1385,7 @@
     {
       "wo_id": "948743",
       "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
-      "funcloc": "AXL11629",
+      "funcloc": "AXL11630",
       "start": "2026-11-21 07:20:00",
       "end": "2026-11-21 07:35:00",
       "duration": 15
@@ -1281,7 +1393,7 @@
     {
       "wo_id": "948743",
       "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
-      "funcloc": "AXL11630",
+      "funcloc": "AXL11631",
       "start": "2026-11-21 07:36:00",
       "end": "2026-11-21 07:51:00",
       "duration": 15
@@ -1289,7 +1401,7 @@
     {
       "wo_id": "948743",
       "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
-      "funcloc": "AXL11631",
+      "funcloc": "AXL11633",
       "start": "2026-11-21 07:52:00",
       "end": "2026-11-21 08:07:00",
       "duration": 15
@@ -1297,7 +1409,7 @@
     {
       "wo_id": "948743",
       "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
-      "funcloc": "AXL11633",
+      "funcloc": "AXL11632",
       "start": "2026-11-21 08:08:00",
       "end": "2026-11-21 08:23:00",
       "duration": 15
@@ -1305,9 +1417,97 @@
     {
       "wo_id": "948743",
       "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
-      "funcloc": "AXL11632",
+      "funcloc": "AXL11629",
       "start": "2026-11-21 08:24:00",
       "end": "2026-11-21 08:39:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "948744",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11634",
+      "start": "2026-11-21 08:40:00",
+      "end": "2026-11-21 08:55:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "948744",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11635",
+      "start": "2026-11-21 08:56:00",
+      "end": "2026-11-21 09:11:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "948744",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11706",
+      "start": "2026-11-21 09:12:00",
+      "end": "2026-11-21 09:27:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "948744",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11707",
+      "start": "2026-11-21 09:28:00",
+      "end": "2026-11-21 09:43:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "948746",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11781",
+      "start": "2026-11-21 09:44:00",
+      "end": "2026-11-21 09:59:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "948746",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11783",
+      "start": "2026-11-21 10:00:00",
+      "end": "2026-11-21 10:15:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "948746",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11861",
+      "start": "2026-11-21 10:16:00",
+      "end": "2026-11-21 10:31:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "948746",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11862",
+      "start": "2026-11-21 10:32:00",
+      "end": "2026-11-21 10:47:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "948746",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11863",
+      "start": "2026-11-21 10:48:00",
+      "end": "2026-11-21 11:03:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "948748",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11864",
+      "start": "2026-11-21 11:04:00",
+      "end": "2026-11-21 11:19:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "948748",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11865",
+      "start": "2026-11-21 11:20:00",
+      "end": "2026-11-21 11:35:00",
       "duration": 15
     }
   ],
@@ -1719,6 +1919,260 @@
       "start": "2026-11-30 19:04:00",
       "end": "2026-11-30 19:19:00",
       "duration": 15
+    },
+    {
+      "wo_id": "959574",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11814",
+      "start": "2026-11-30 19:20:00",
+      "end": "2026-11-30 19:35:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "959574",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11884",
+      "start": "2026-11-30 19:36:00",
+      "end": "2026-11-30 19:51:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "959574",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11891",
+      "start": "2026-11-30 19:52:00",
+      "end": "2026-11-30 20:07:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "959574",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11897",
+      "start": "2026-11-30 20:08:00",
+      "end": "2026-11-30 20:23:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "959574",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11902",
+      "start": "2026-11-30 20:24:00",
+      "end": "2026-11-30 20:39:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "959579",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11819",
+      "start": "2026-11-30 21:00:00",
+      "end": "2026-11-30 21:15:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "959579",
+      "wo_title": "PERAWATAN SERAT OPTIK 1 BULANAN",
+      "funcloc": "TRA11824",
+      "start": "2026-11-30 21:16:00",
+      "end": "2026-11-30 21:31:00",
+      "duration": 15
+    }
+  ],
+  "2026-10-26": [
+    {
+      "wo_id": "918204",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11605",
+      "start": "2026-10-26 06:00:00",
+      "end": "2026-10-26 06:15:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "918204",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11606",
+      "start": "2026-10-26 06:16:00",
+      "end": "2026-10-26 06:31:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "918204",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11607",
+      "start": "2026-10-26 06:32:00",
+      "end": "2026-10-26 06:47:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "918204",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11608",
+      "start": "2026-10-26 06:48:00",
+      "end": "2026-10-26 07:03:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "918206",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11615",
+      "start": "2026-10-26 07:04:00",
+      "end": "2026-10-26 07:19:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "918206",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11616",
+      "start": "2026-10-26 07:20:00",
+      "end": "2026-10-26 07:35:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "918206",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11617",
+      "start": "2026-10-26 07:36:00",
+      "end": "2026-10-26 07:51:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "918206",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11618",
+      "start": "2026-10-26 07:52:00",
+      "end": "2026-10-26 08:07:00",
+      "duration": 15
+    }
+  ],
+  "2026-11-08": [
+    {
+      "wo_id": "932818",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11786",
+      "start": "2026-11-08 06:00:00",
+      "end": "2026-11-08 06:15:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932818",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11788",
+      "start": "2026-11-08 06:16:00",
+      "end": "2026-11-08 06:31:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932818",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11790",
+      "start": "2026-11-08 06:32:00",
+      "end": "2026-11-08 06:47:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932818",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11823",
+      "start": "2026-11-08 06:48:00",
+      "end": "2026-11-08 07:03:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932818",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11824",
+      "start": "2026-11-08 07:04:00",
+      "end": "2026-11-08 07:19:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932821",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11787",
+      "start": "2026-11-08 07:20:00",
+      "end": "2026-11-08 07:35:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932821",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11789",
+      "start": "2026-11-08 07:36:00",
+      "end": "2026-11-08 07:51:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932821",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11791",
+      "start": "2026-11-08 07:52:00",
+      "end": "2026-11-08 08:07:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932821",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11822",
+      "start": "2026-11-08 08:08:00",
+      "end": "2026-11-08 08:23:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932824",
+      "wo_title": "PERAWATAN PERAGA SINYAL ELEKTRIK 1 BULANAN",
+      "funcloc": "SIN11706",
+      "start": "2026-11-08 08:24:00",
+      "end": "2026-11-08 08:39:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932826",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11498",
+      "start": "2026-11-08 08:40:00",
+      "end": "2026-11-08 08:55:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932830",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11504",
+      "start": "2026-11-08 08:56:00",
+      "end": "2026-11-08 09:11:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932830",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11601",
+      "start": "2026-11-08 09:12:00",
+      "end": "2026-11-08 09:27:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932830",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11622",
+      "start": "2026-11-08 09:28:00",
+      "end": "2026-11-08 09:43:00",
+      "duration": 15
+    },
+    {
+      "wo_id": "932830",
+      "wo_title": "PERAWATAN AXLE COUNTER SIEMENS 1 BULANAN",
+      "funcloc": "AXL11623",
+      "start": "2026-11-08 09:44:00",
+      "end": "2026-11-08 09:59:00",
+      "duration": 15
+    }
+  ],
+  "2025-05-13": [
+    {
+      "wo_id": "440042",
+      "wo_title": "PEMERIKSAAN PERALATAN RADIO BASESTATION 6 BULANAN (ANALOG)",
+      "funcloc": "TLK10767",
+      "start": "2025-05-13 17:00:00",
+      "end": "2025-05-13 17:10:00",
+      "duration": 10
     }
   ]
 }
