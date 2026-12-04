@@ -1,125 +1,81 @@
-# PLAN.md — Bug Evaluasi/Kegiatan `null` di Server KAI
+# PLAN.md — Foto per-aset terkirim sebagai baris global (WO 3526 / HID 910695)
 
-Tanggal: 2026-12-01 · Tahap A (analisa) · **Belum ada kode produksi diubah**
+Status: TAHAP A selesai. Belum ada kode diubah. Eksekusi menunggu konfirmasi.
 
 ## Goal
 
-WO yang disimpan dari aplikasi web kita (`app_gui.html` → `web_server.py` → `p3ste_client.py`)
-harus menyimpan `result` / `change_component` / `identification_problem` / `plan_problem`
-di server KAI, sehingga terbaca juga di aplikasi P3STE mobile.
+1. Foto yang diunggah ke slot **per aset** harus terkirim dengan `funcloc` aset tersebut — tidak boleh di-null-kan karena mode foto berubah.
+2. Pilihan mode foto user (per aset / global) **tidak boleh di-reset** otomatis saat detail dimuat ulang (draft, final, refresh, ganti WO).
+3. Kasus lama WO 910695 (3 foto `funcloc: null`, wait kaur): bisa diperbaiki hanya dengan izin eksplisit user.
 
-## Akar Masalah & Bukti
+## Gejala & Akar Masalah (bukti)
 
-### Bantahan hipotesis lama (handover `tipe_form: 2`)
-Handover menyimpulkan `tipe_form: 2` yang menyebabkan `null`. **Salah.** Bukti live:
+**Gejala:** WO 3526 (`3526/KP.401/X/D.1/OSV/2026`, HID 910695, PERAWATAN SERAT OPTIK 1 BULANAN, aset tunggal `TRA11353`, status wait kaur): user mengunggah 3 foto ke slot per aset, tetapi di KAI semua `image_kegiatan` tersimpan `funcloc: null` (progress 0/50/100) → tampilan kaur (memfilter per funcloc) kosong.
 
-| HID | tipe_form | status | is_rejected | result |
-| --- | --- | --- | --- | --- |
-| 941543 | 2 | process | True | **`baik`** |
-| 941551 | 1 | done | False | `baik` |
+**Akar masalah — 3 lapis, semua di `app_gui.html`:**
 
-`941543` (tipe_form 2, kasus yang dilaporkan) **sekarang berisi `baik`**, `change_component: '-'`,
-`identification_problem: '-'`, `plan_problem: '-'`. Jadi server tidak menolak `tipe_form: 2`.
+| # | Lokasi | Masalah |
+| :-- | :--- | :--- |
+| A1 | `app_gui.html:2278` | `globalKeywords` memuat `'SERAT OPTIK'` → `detectDefaultPhotoMode` **selalu** return `'global'` untuk judul WO ini. |
+| A2 | `app_gui.html:2336` | `initAssetPhotos` menimpa `photoUploadMode` dengan hasil heuristik **setiap** detail dimuat ulang — dipicu setelah simpan draft (`:3185`), final (`:3188`), refresh (`:3317`), ganti WO/akun. Pilihan user tidak pernah dipersist (tidak ada localStorage untuk mode). |
+| A3 | `app_gui.html:2335` | Di payload: `funcloc: (isGlobalPhoto \|\| p.funcloc === 'GLOBAL' \|\| !p.funcloc) ? null : ...` — saat mode ter-reset ke `'global'`, **semua** funcloc foto di-null-kan walau foto diunggah ke slot per aset. |
+| A4 | `app_gui.html:2273-2274` | `hasNullFl` (ada 1 foto server `funcloc: null`) atau `serverImgs.length <= 3` → paksa `'global'`. Self-reinforcing: sekali null, selamanya global. |
 
-### Pola sebenarnya: `null` berkorelasi dengan status `process` (belum finalisasi)
-Sampel 124 WO berstatus bukan `new` (login 72347, read-only):
+**Rantai kejadian WO 3526:** upload per aset → simpan draft → reload detail → mode dipaksa `'global'` (A1/A2) → klik final → `isGlobalPhoto` = true → payload null (A3) → kaur kosong. Reload berikutnya A4 mengunci mode global.
 
-```
-status x result_null : {('process', True): 8, ('process', False): 3,
-                        ('wait kaur', False): 19, ('wait qc', False): 10,
-                        ('done', False): 84}
-```
+**Bukti pembanding (sehat):** HID 960191 (satu aset WSL11089, 3 foto progress 0/50/100) semua `funcloc` terisi → tampil benar. Jadi tampilan kaur tidak rusak; yang salah payload kita.
 
-Semua `done` / `wait kaur` / `wait qc` = evaluasi **ada**. Seluruh `null` ada di `process`.
-Dari 11 WO `process`, 8 `null` dan 3 berisi `baik` (948748/948746/948744) — ketiganya
-buatan APK mobile (`created_by: 69810`/`75276`), bukan app web.
+**Bukti live:** `detail_910695.json` di `%TEMP%\opencode\foto\` — 3 entri `image_kegiatan` `funcloc: null`, aset tunggal `TRA11353`.
 
-Kesimpulan: `/checklist/save` (draft) boleh jadi tidak menulis evaluasi sampai WO difinalisasi.
-Arsip repo memang sudah pernah mencatat ini di `vault/Architecture.md`/`Troubleshooting_Guide.md`
-("server KAI hanya menyimpan `result`/`change_component` sebagai null ... sampai WO dikirimkan
-final"), tetapi tidak pernah ditindaklanjuti sebagai bug.
+## Task berurutan
 
-**Koreksi lebih lanjut (penting):** klaim "draft tidak menyimpan evaluasi" juga tidak tepat.
-WO `process` buatan mobile `948748`/`948746`/`948744` berisi `result: 'baik'` — jadi status
-`process` **bisa** menyimpan evaluasi.
-
-### Mekanisme final: nilai `null` = hasil save parsial yang menimpa save sebelumnya
-Bukti silang pada WO buatan app web kita (ada di `daily_schedule.json`):
-
-| HID | status | ppka | result | artinya |
-| --- | --- | --- | --- | --- |
-| 958520 / 958521 | wait kaur | ada | `baik` | save terakhir = save lengkap ber-evaluasi |
-| 959413 | process | ada | `null` | save terakhir = save parsial (probe PPKA) |
-| 948741 / 948743 | process | ada | `null` | idem |
-
-Jadi urutannya: user isi evaluasi → simpan (evaluasi masuk) → **konfirmasi/unggah foto yang
-memanggil `save_checklist` tanpa `evaluation`** → `checklist_header` tanpa 4 key itu dikirim →
-server menyimpannya sebagai kosong. WO dianggap final (punya save lengkap terakhir) tetap aman;
-WO yang save terakhirnya parsial tampil `null`.
-
-Lima `null` lain (`959579/959574/959571/959631/959629`) milik `created_by: 69810`, tidak ada di
-`daily_schedule.json`, tanpa `ppka` dan tanpa tanggal `order_confirmation` → draft mobile yang
-belum pernah difinalisasi, **bukan** dari aplikasi kita.
-
-### Payload klien kita SUDAH BENAR (dibuktikan dry-run)
-`p3ste_client.py:539-645` (`save_checklist`), dengan `request_with_retry` dimock (tidak menembak KAI),
-menghasilkan `POST https://api.kai.id/p3ste/checklist/save`:
-
-```json
-"checklist_header": { "result": "baik", "change_component": "-",
-  "identification_problem": "-", "plan_problem": "-", "ppka": {...}, "submit_date": "..." }
-```
-plus salinan top-level dan objek `kegiatan`. Jadi **tidak ada yang perlu diperbaiki di bentuk payload**.
-
-### Penyebab nyata: ada jalur simpan yang menghapus evaluasi
-Tiga call-site memanggil `save_checklist` **tanpa** argumen `evaluation`. Karena `save_checklist`
-hanya menyisipkan ke-4 key itu bila `evaluation` berupa `dict`, payload parsial terkirim dan
-evaluasi yang sudah tersimpan ikut terhapus/null:
-
-1. **`p3ste_client.py:513-535` — `find_employee` (probe PPKA).**
-   `save_res = self.save_checklist(checklist_header_id=hid, checklist_items=[], ppka=test_ppka)`.
-   Setiap kali user menekan "Konfirmasi" NIPP PPKA untuk NIPP yang belum ada di
-   `known_ppka_cache.json`, aplikasi **menyimpan ulang WO tanpa evaluasi**.
-   Ini persis gejala "evaluasi tampil di web app, kosong di mobile": user mengisi evaluasi,
-   lalu mengonfirmasi PPKA, lalu menyimpan.
-2. **`cli.py:666-671`** — unggah foto dokumentasi:
-   `client.save_checklist(checklist_header_id=hid, checklist_items=[], image_kegiatan=images_payload, pnc=[user_nipp])`
-   → tanpa `evaluation`, tanpa `order_confirmation`.
-3. **`cli.py:1078`** — auto-fill butir:
-   `res_save = client.save_checklist(hid, to_save)` → tanpa `evaluation`.
-
-### Catatan: klien tidak pernah memakai `/checklist/done`
-`grep` di `p3ste_client.py`, `web_server.py`, `app_gui.html`, `cli.py` → **0 hasil** untuk
-`checklist/done`. Finalisasi dilakukan dengan mengirim `submit_date` ke `/checklist/save`
-(`app_gui.html:3119`). Ini **terbukti bekerja**: 958520/958521 (disimpan app web, ada di
-`daily_schedule.json`) berstatus `wait kaur` dengan `result: 'baik'`. Jadi `/checklist/done`
-tidak wajib ditambahkan.
-
-## Task Berurutan
-
-- [ ] **Task 1 — `p3ste_client.py:513-535` (probe `find_employee` jangan menghapus data).**
-  Sebelum probe, ambil `get_checklist_detail(hid)` dan sertakan kembali data yang sudah ada pada
-  `save_checklist`: `evaluation={result, change_component, identification_problem, plan_problem}`,
-  `order_confirmation`, `pnc`, dan `start_time` (dari `order_confirmation[0].actual_start_date`).
-  Bila detail tidak punya evaluasi, lewati probe dan kembalikan `None` (jangan kirim save parsial).
-  Verifikasi: `python -m py_compile p3ste_client.py` + dry-run mock (tangkap payload,
-  pastikan 4 key evaluasi + `order_confirmation` + `pnc` ada).
-
-- [ ] **Task 2 — `cli.py:666-671` dan `cli.py:1078` (simpan parsial).**
-  Ambil detail WO (`client.get_checklist_detail(hid)`) dan teruskan `evaluation=`,
-  `order_confirmation=`, `pnc=` yang sudah ada sehingga unggah foto / auto-fill tidak menghapus
-  jam kerja, personil, dan evaluasi. Verifikasi: `python -m py_compile cli.py`.
-
-- [ ] **Task 3 — verifikasi end-to-end pada 1 WO `process` milik user (butuh izin eksplisit).**
-  Simpan draft dengan evaluasi → `GET /checklist/detail` → finalisasi (`submit_date`) →
-  cek `status_checklist == 'wait kaur'` dan `result` tidak `null`.
+1. **Payload kirim funcloc slot asli** — `app_gui.html:3133-3137`: hapus `isGlobalPhoto ||` dari kondisi null. Baru: `funcloc: (p.funcloc === 'GLOBAL' || !p.funcloc) ? null : (p.funcloc || p.slotFuncloc)`. Foto slot per-aset tetap ter-tag walau mode UI ter-flip; foto slot global tetap null.
+   Verifikasi: `node --check` blok `<script>`.
+2. **Persist pilihan mode per WO** — `app_gui.html:2269` + `initAssetPhotos` (`:2336`): simpan `localStorage['p3ste_photo_mode_<hid>']` saat `setPhotoMode`; `initAssetPhotos` memakai nilai tersimpan bila ada, heuristik hanya untuk kasus belum pernah memilih.
+   Verifikasi: `node --check`; pilih "per aset" → simpan draft → mode tetap "per aset" setelah reload.
+3. **Hentikan paksaan global yang salah** — `app_gui.html:2271-2281`: hapus `hasNullFl ||` dan `serverImgs.length <= 3` dari `detectDefaultPhotoMode` (keduanya menimpa pilihan user dan self-reinforcing). Default tinggal: keyword judul → `global`, else `assetList.length > 1 ? per_asset : global`.
+   Verifikasi: `node --check`; WO 3526 dibuka pertama kali (tanpa pilihan tersimpan) → mode default masih `global` (karena keyword), tapi setelah user pilih "per aset" tidak pernah diubah lagi.
+4. **Perbaiki data lama 910695 (opsional, butuh izin)** — kirim ulang 3 foto yang sama (URL KAI) dengan `funcloc: TRA11353` lewat `POST /api/save-checklist` `image_kegiatan`. WO sudah wait kaur; risiko kecil tapi nyata. **Tidak dieksekusi tanpa perintah user.**
+5. **Dokumentasi** — `vault/Changelog_dan_Bugfix.md` (Tahap C) + `vault/Dashboard.md`.
 
 ## Mitigasi Risiko
 
-- Tidak menyentuh `accounts.json` / `session.json`.
-- Tidak mengirim `/checklist/save` atau `/checklist/done` ke KAI selama pengujian tanpa izin user
-  dan tanpa HID yang disetujui.
-- Probe `find_employee` tidak dihapus (dipakai memvalidasi NIPP PPKA di luar direktori KAI),
-  hanya dibuat *non-destruktif*.
-- Evaluasi tetap diisi manusia; tidak ada auto-fill `result` palsu.
-- Tanpa dependency baru, tanpa endpoint baru (`/checklist/done` tidak ditambahkan — YAGNI).
+- Task 1-3 murni GUI (`app_gui.html`), tidak menyentuh server/Python; payload hanya berubah pada nilai `funcloc` foto.
+- WO yang memang global (CATU DAYA dll.) tetap benar: slot global tetap mengirim `funcloc: null` (task 1), dan default heuristik tetap `global` untuk keyword itu (task 3).
+- Kunci `GLOBAL_x` lama di state tetap ikut terkirim null (perilaku lama, tidak regressi).
+- Task 4 satu-satunya yang menulis ke KAI; menunggu izin eksplisit + HID jelas.
+- Verifikasi statis: `node --check`; tidak ada build.
+
+---
+
+# Item 2 — Status REJECTED tidak terlihat + filter hilang (WO wait kaur/kares tetap bisa diedit)
+
+Status: TAHAP A selesai, keputusan user masuk. **Belum ada kode diubah.** Eksekusi menunggu perintah lanjut.
+
+## Keputusan user (2026-12-04)
+
+1. WO **wait kaur/kares tetap bisa diedit** — sengaja TIDAK dikunci (banyak foto salah perlu diperbaiki). Gerbang kunci dibatalkan.
+2. WO yang **rejected** (ditolak kaur): harus bisa diedit ulang, statusnya harus **tampil jelas "REJECTED"**, dan ditambah **filter "Rejected"** di daftar.
+
+## Gejala & Akar Masalah (bukti)
+
+- `app_gui.html:1247-1253` — badge daftar WO hanya mengenal `process`, `done/selesai`, `wait kaur/kares/qc`; sisanya jatuh ke `new` (abu-abu). `is_rejected` tidak pernah dibaca → WO ditolak kaur tampil seperti WO biasa.
+- `app_gui.html:84-87` — pill filter hanya ada SEMUA / PROCESS(4) / SELESAI(5) / BARU(1). Tidak ada REJECTED.
+- `app_gui.html:1479-1483` — badge panel aktif hanya `done` vs lainnya; tidak ada tanda rejected.
+- Field tersedia di list KAI (bukti WO 910695): `is_rejected: false` dan `status_checklist`. Kode status KAI yang sudah terverifikasi: `1`=baru (submit_date null), `2`=wait kaur, `4`=process, `5`=selesai. Kode untuk "rejected" **belum diketahui** — perlu dicek live saat eksekusi (GET saja).
+- Mobile punya menu terkait: `History Waiting Re-Send`, `History Draft Cancel`, endpoint `/checklist/reject|resend` — jadi alur rejected ada di KAI.
+
+## Task berurutan
+
+6. **Badge + banner REJECTED** — `app_gui.html:1247-1253` + `:1479-1483`: deteksi `w.is_rejected === true` ATAU `status_checklist` mengandung `reject` → badge merah `REJECTED` di daftar dan di panel aktif, plus banner kuning "WO ditolak kaur — silakan perbaiki dan kirim ulang". Form tetap bisa diedit (tidak ada kunci).
+   Verifikasi: `node --check`; buka 1 WO `is_rejected` (cari live) → badge/banner tampil, form aktif.
+7. **Filter pill REJECTED** — `app_gui.html:84-87` + `setStatusFilter` (`:1063`) + `web_server.py:185`: tambah pill REJECTED. Langkah eksekusi: (a) GET live ke KAI untuk cari kode status rejected (coba param `is_rejected`/status 6-8, baca juga `History Waiting Re-Send`), (b) kalau KAI punya kode → pakai; kalau tidak → fallback filter client-side pada daftar SEMUA (`is_rejected === true`).
+   Verifikasi: pill menampilkan hanya WO rejected; hitungannya sesuai.
+8. **Dokumentasi** — lengkapi entri changelog (Tahap C) + `vault/Dashboard.md`.
+
+## Mitigasi Risiko
+
+- Tidak ada kunci edit → tidak menghalangi perbaikan foto wait kaur (kasus 3526).
+- Deteksi rejected memakai 2 sinyal (`is_rejected` + `status_checklist`) supaya tahan terhadap variasi respons KAI.
+- Filter fallback client-side tidak menambah request ke KAI.
+- Eksekusi task 7 butuh pengecekan GET live untuk kode status; tanpa izin tambahan karena read-only.

@@ -80,11 +80,12 @@
         </div>
 
         <!-- Filter Status Tab Pills -->
-        <div class="grid grid-cols-4 gap-1 p-1 bg-slate-900 rounded-xl text-[10px] font-semibold text-center">
+        <div class="grid grid-cols-5 gap-1 p-1 bg-slate-900 rounded-xl text-[10px] font-semibold text-center">
           <button id="pill-status-all" onclick="setStatusFilter('all')" class="status-pill py-1.5 rounded-lg bg-orange-600 text-white transition">SEMUA</button>
           <button id="pill-status-process" onclick="setStatusFilter('4')" class="status-pill py-1.5 rounded-lg text-slate-400 hover:text-white transition">PROCESS</button>
           <button id="pill-status-done" onclick="setStatusFilter('5')" class="status-pill py-1.5 rounded-lg text-slate-400 hover:text-white transition">SELESAI</button>
           <button id="pill-status-new" onclick="setStatusFilter('1')" class="status-pill py-1.5 rounded-lg text-slate-400 hover:text-white transition">BARU</button>
+          <button id="pill-status-rejected" onclick="setStatusFilter('rejected')" class="status-pill py-1.5 rounded-lg text-slate-400 hover:text-white transition">REJECTED</button>
         </div>
 
         <!-- Filter Jenis Kegiatan (Pemeriksaan / Perawatan) -->
@@ -238,7 +239,13 @@
 
       <!-- Active WO Card (Tersembunyi hingga user memilih WO) -->
       <div id="active-wo-container" class="bg-slate-800 border border-slate-700 rounded-2xl shadow-sm overflow-hidden flex flex-col hidden">
-        
+
+        <!-- Banner WO Ditolak -->
+        <div id="active-wo-rejected-banner" class="hidden px-5 py-2.5 bg-amber-950/60 border-b border-amber-600/50 text-amber-200 text-xs flex items-center gap-2">
+          <span class="text-base">⚠️</span>
+          <span><strong>WO ditolak kaur</strong> — silakan perbaiki data/foto lalu kirim ulang.</span>
+        </div>
+
         <!-- Header Info -->
         <div class="p-5 border-b border-slate-700 bg-slate-900/40 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -487,7 +494,7 @@
         <!-- Bottom Action Bar -->
         <div class="p-4 bg-slate-900 border-t border-slate-700 flex flex-wrap items-center justify-between gap-3">
           <div class="text-xs text-slate-400" id="sync-status">
-            Target Server: <strong class="text-slate-300">https://api.kai.id/p3ste/checklist/save</strong>
+            Target Server: <strong class="text-slate-300">https://api.kai.id/p3ste/checklist/save</strong> (Draft) &amp; <strong class="text-slate-300">/checklist/done</strong> (Final)
           </div>
 
           <div class="flex items-center gap-2">
@@ -495,7 +502,7 @@
               💾 Simpan Draft (PROCESS)
             </button>
             <button onclick="saveChecklist('final')" class="px-4 py-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white rounded-xl text-xs font-bold shadow transition">
-              🏆 KIRIM FINAL KE KARES
+              <span id="btn-final-label">🏆 KIRIM FINAL KE KAUR</span>
             </button>
           </div>
         </div>
@@ -575,18 +582,18 @@
     </div>
   </div>
 
-  <!-- Modal Konfirmasi Kirim Final ke Kares -->
+  <!-- Modal Konfirmasi Kirim Final ke Kaur / QC -->
   <div id="final-confirm-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
-        <h3 class="text-base font-bold text-white flex items-center gap-2">
-          <span>🚀</span> Konfirmasi Kirim Final ke Kares
+        <h3 id="cfm-modal-title" class="text-base font-bold text-white flex items-center gap-2">
+          <span>🚀</span> Konfirmasi Kirim Final ke Kaur
         </h3>
         <button onclick="closeFinalConfirmationModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
       </div>
 
-      <p class="text-xs text-slate-300">
-        Periksa kembali rincian lembar perawatan sebelum dikirimkan ke Kepala Resor (Kares). Setelah dikirim final, status lembar perawatan akan berubah dan siap diverifikasi.
+      <p id="cfm-modal-desc" class="text-xs text-slate-300">
+        Periksa kembali rincian lembar sebelum dikirimkan ke Kaur. Setelah dikirim final, status lembar akan berubah dan siap diverifikasi.
       </p>
 
       <div class="space-y-2.5 text-xs">
@@ -1067,7 +1074,7 @@
         p.classList.remove('bg-orange-600', 'text-white');
         p.classList.add('text-slate-400');
       });
-      const pillMap = { 'all': 'pill-status-all', '4': 'pill-status-process', '5': 'pill-status-done', '1': 'pill-status-new' };
+      const pillMap = { 'all': 'pill-status-all', '4': 'pill-status-process', '5': 'pill-status-done', '1': 'pill-status-new', 'rejected': 'pill-status-rejected' };
       const activePill = document.getElementById(pillMap[statusVal]);
       if (activePill) {
         activePill.classList.remove('text-slate-400');
@@ -1124,7 +1131,7 @@
     }
 
     const WO_PAGE_SIZE = 25;
-    const WO_CACHE_PREFIX = 'p3ste_wo_pages_v1_';
+    const WO_CACHE_PREFIX = 'p3ste_wo_pages_v2_'; // v2: item menyimpan is_rejected
     const WO_CACHE_TTL_MS = 3 * 60 * 1000;
     const WO_PREFETCH_MAX_PAGES = 1;
     let currentAbortController = null;
@@ -1190,9 +1197,11 @@
       return {
         checklist_header_id: w.checklist_header_id,
         id: w.id,
+        m_checklist_id: w.m_checklist_id,
         checklist: w.checklist,
         title: w.title,
         status_checklist: w.status_checklist,
+        is_rejected: Boolean(w.is_rejected),
         type_id: w.type_id,
         tanggal_program: w.tanggal_program
       };
@@ -1245,10 +1254,14 @@
         const isAct = activeHid && String(hid) === String(activeHid);
         const rawStatus = (w.status_checklist || 'new').toLowerCase();
 
+        const isRejected = w.is_rejected === true || rawStatus.includes('reject');
+        const statusLabel = isRejected ? 'REJECTED' : rawStatus.toUpperCase();
+
         let statusBadgeClass = 'bg-slate-800 text-slate-300';
-        if (rawStatus === 'process') statusBadgeClass = 'bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        if (isRejected) statusBadgeClass = 'bg-red-500/20 text-red-300 border border-red-500/50';
+        else if (rawStatus === 'process') statusBadgeClass = 'bg-amber-500/20 text-amber-300 border border-amber-500/40';
         else if (rawStatus === 'done' || rawStatus === 'selesai') statusBadgeClass = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-        else if (rawStatus === 'wait kares' || rawStatus === 'wait_kares') statusBadgeClass = 'bg-blue-500/20 text-blue-300 border border-blue-500/40';
+        else if (rawStatus === 'wait kares' || rawStatus === 'wait_kares' || rawStatus === 'wait kaur' || rawStatus === 'wait_kaur' || rawStatus === 'wait qc' || rawStatus === 'wait_qc') statusBadgeClass = 'bg-blue-500/20 text-blue-300 border border-blue-500/40';
 
         const titleUpper = (w.title || '').toUpperCase();
         const isPemeriksaan = titleUpper.includes('PEMERIKSAAN') || w.type_id === 1;
@@ -1264,12 +1277,12 @@
             el.className = 'p-2.5 rounded-xl border cursor-pointer transition bg-slate-900/60 border-slate-700/60 hover:bg-slate-700/40';
           });
           div.className = 'p-2.5 rounded-xl border cursor-pointer transition bg-orange-950/40 border-orange-500/60 shadow-sm';
-          selectWO(hid, w.title, w.checklist, rawStatus, w.tanggal_program);
+          selectWO(hid, w.title, w.checklist, rawStatus, w.tanggal_program, w.m_checklist_id, w.type_id, isRejected);
         };
         div.innerHTML = `
           <div class="flex items-center justify-between">
             <span class="font-bold text-white text-xs">${w.checklist || 'WO #' + hid}</span>
-            <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${statusBadgeClass}">${rawStatus.toUpperCase()}</span>
+            <span class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${statusBadgeClass}">${statusLabel}</span>
           </div>
           <div class="text-[11px] text-slate-300 truncate mt-0.5">${w.title}</div>
           <div class="text-[10px] text-slate-500 flex items-center justify-between mt-1">
@@ -1286,7 +1299,8 @@
 
     async function fetchWOPageFromServer(pageNum, statusVal, typeVal, dateVal, signal) {
       let url = `/api/wos?page=${pageNum}&limit=${WO_PAGE_SIZE}`;
-      if (statusVal !== 'all') url += `&status=${statusVal}`;
+      if (statusVal === 'rejected') url += `&rejected=1`;
+      else if (statusVal !== 'all') url += `&status=${statusVal}`;
       if (typeVal !== 'all') url += `&type=${typeVal}`;
       if (dateVal) url += `&date=${encodeURIComponent(dateVal)}`;
 
@@ -1432,10 +1446,31 @@
         listContainer.innerHTML = `<div class="p-3 text-red-400">Gagal memuat WO: ${e.message}</div>`;
       }
     }
-    async function selectWO(hid, title, no, status = 'process', tanggal = null) {
+    let activeMChecklistId = null;
+    let activeTypeId = null;
+
+    function getSubmitTargetLabel() {
+      const detailOwned = activeDetail && String(activeDetail.id || '') === String(activeHid || '');
+      const tk = Number((detailOwned ? activeDetail.tipe_kegiatan : 0) || activeTypeId || 0);
+      const titleUpper = String(activeTitle || '').toUpperCase();
+      const isPem = tk === 1 || (!tk && titleUpper.includes('PEMERIKSAAN'));
+      return isPem ? 'QC' : 'Kaur';
+    }
+
+    function updateSubmitButtonLabel() {
+      const target = getSubmitTargetLabel();
+      const lbl = document.getElementById('btn-final-label');
+      if (lbl) lbl.innerText = `🏆 KIRIM FINAL KE ${target.toUpperCase()}`;
+    }
+
+    async function selectWO(hid, title, no, status = 'process', tanggal = null, mChecklistId = null, typeId = null, isRejected = false) {
       activeHid = String(hid);
       activeTitle = title;
       activeDate = tanggal;
+      activeMChecklistId = mChecklistId || null;
+      activeTypeId = typeId || null;
+      activeDetail = {};
+      updateSubmitButtonLabel();
 
       // Sinkronkan input tanggal pekerjaan dengan tanggal WO
       const workDateInput = document.getElementById('work-date');
@@ -1452,13 +1487,19 @@
       document.getElementById('active-wo-title').innerText = no || `WO #${hid}`;
       document.getElementById('active-wo-desc').innerHTML = `${title} • Header ID: <span class="font-mono text-slate-200">${hid}</span>`;
       
+      const rejected = isRejected === true || String(status || '').toLowerCase().includes('reject');
       const badge = document.getElementById('active-wo-badge');
-      badge.innerText = status.toUpperCase();
-      if (status === 'done') {
+      badge.innerText = rejected ? 'REJECTED' : status.toUpperCase();
+      if (rejected) {
+        badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/50';
+      } else if (status === 'done') {
         badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
       } else {
         badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
       }
+
+      const rejectedBanner = document.getElementById('active-wo-rejected-banner');
+      if (rejectedBanner) rejectedBanner.classList.toggle('hidden', !rejected);
 
       await loadActiveWODetail(hid);
       updateWorkTimeSummary();
@@ -1533,7 +1574,7 @@
         try {
           kegData = JSON.parse(localStorage.getItem('p3ste_kegiatan_' + hid));
         } catch(e) {}
-        if (kegData) log('[!] Evaluasi belum tersimpan di server KAI (hanya cache lokal). Simpan ulang WO ini.');
+        if (kegData) log('[!] KAI mengembalikan evaluasi kosong (result null). Tampilan memakai cache lokal; simpan ulang WO ini.');
       }
 
       if (kegData) {
@@ -1624,6 +1665,7 @@
 
       // 4. Inisialisasi & Render Foto Per Aset (Sinkronisasi Server KAI + Pilihan Manual & Folder)
       initAssetPhotos();
+      updateSubmitButtonLabel();
     }
 
     async function loadActiveWODetail(hid, forceRefresh = false) {
@@ -2195,6 +2237,14 @@
       const locEl = document.getElementById('cfm-location');
       if (locEl) locEl.innerText = `${lat}, ${lon}`;
 
+      const targetRole = getSubmitTargetLabel();
+      const titleEl = document.getElementById('cfm-modal-title');
+      if (titleEl) titleEl.innerHTML = `<span>🚀</span> Konfirmasi Kirim Final ke ${targetRole}`;
+      const descEl = document.getElementById('cfm-modal-desc');
+      if (descEl) descEl.innerText = `Periksa kembali rincian lembar sebelum dikirimkan ke ${targetRole}. Setelah dikirim final, status lembar akan berubah dan siap diverifikasi.`;
+      const confirmBtn = document.getElementById('btn-confirm-final-submit');
+      if (confirmBtn) confirmBtn.innerText = `Ya, Kirim Final ke ${targetRole} Sekarang`;
+
       modal.classList.remove('hidden');
     }
 
@@ -2207,9 +2257,10 @@
     async function executeFinalSubmit() {
       if (!pendingFinalPayload) return;
       const btn = document.getElementById('btn-confirm-final-submit');
+      const targetRole = getSubmitTargetLabel();
       if (btn) {
         btn.disabled = true;
-        btn.innerText = 'Mengirim ke Kares...';
+        btn.innerText = `Mengirim ke ${targetRole}...`;
       }
       try {
         await executeSavePayload({
@@ -2222,7 +2273,7 @@
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.innerText = 'Ya, Kirim Final ke Kares Sekarang';
+          btn.innerText = `Ya, Kirim Final ke ${targetRole} Sekarang`;
         }
       }
     }
@@ -2236,20 +2287,35 @@
     let targetUploadSlot = null; // { funcloc, progress }
     let photoUploadMode = 'auto'; // 'global' (1 baris mewakili seluruh WO) | 'per_asset' (1 baris per funcloc)
 
-    function detectDefaultPhotoMode(title, assetList, serverImgs) {
-      if (serverImgs && serverImgs.length > 0) {
-        const hasNullFl = serverImgs.some(img => !img.funcloc);
-        if (hasNullFl || serverImgs.length <= 3) return 'global';
-        if (serverImgs.length > 3) return 'per_asset';
-      }
+    function detectDefaultPhotoMode(title, assetList) {
       const t = (title || '').toUpperCase();
       const globalKeywords = ['CATU DAYA', 'CATUDAYA', 'TELEKOMUNIKASI', 'SERAT OPTIK', 'RUANG RELAY', 'KABEL', 'RADIO', 'UPS', 'GENSET'];
       if (globalKeywords.some(k => t.includes(k))) return 'global';
       return assetList.length > 1 ? 'per_asset' : 'global';
     }
 
+    function photoModeStorageKey(hid) {
+      return 'p3ste_photo_mode_' + (hid || 'default');
+    }
+
+    function savePhotoModePreference(mode) {
+      if (!activeHid) return;
+      try { localStorage.setItem(photoModeStorageKey(activeHid), mode); } catch (e) {}
+    }
+
+    function loadPhotoModePreference() {
+      if (!activeHid) return null;
+      try {
+        const v = localStorage.getItem(photoModeStorageKey(activeHid));
+        return (v === 'global' || v === 'per_asset') ? v : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
     function setPhotoMode(mode) {
       photoUploadMode = mode;
+      savePhotoModePreference(mode);
       updatePhotoModeToggleUI();
       renderAssetPhotoGrid();
     }
@@ -2300,8 +2366,8 @@
       const assetList = getActiveAssetList();
       const serverImgs = activeDetail.image_kegiatan || [];
 
-      // Otomatis tentukan mode photo (global vs per_asset)
-      photoUploadMode = detectDefaultPhotoMode(activeTitle, assetList, serverImgs);
+      // Mode foto: pilihan user (tersimpan per WO) menang atas heuristik
+      photoUploadMode = loadPhotoModePreference() || detectDefaultPhotoMode(activeTitle, assetList);
       updatePhotoModeToggleUI();
 
       // Muat foto dokumentasi yang tersimpan di server KAI (image_kegiatan)
@@ -2377,8 +2443,13 @@
       container.innerHTML = '';
 
       displayAssetList.forEach((asset, idx) => {
+        const extraProgs = Object.keys(assetPhotosState)
+          .filter(k => k.startsWith(`${asset.id}_`))
+          .map(k => Number(k.slice(asset.id.length + 1)))
+          .filter(p => !Number.isNaN(p) && ![0, 50, 100].includes(p));
+        const slotProgs = [0, 50, 100, ...extraProgs.sort((a, b) => a - b)];
         let assetFilledCount = 0;
-        [0, 50, 100].forEach(p => {
+        slotProgs.forEach(p => {
           if (assetPhotosState[`${asset.id}_${p}`]) assetFilledCount++;
         });
         totalFilled += assetFilledCount;
@@ -2446,11 +2517,11 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         `;
 
-        [0, 50, 100].forEach(prog => {
+        slotProgs.forEach(prog => {
           const key = `${asset.id}_${prog}`;
           const photo = assetPhotosState[key];
-          const progLabel = prog === 0 ? '0% (Sebelum)' : (prog === 50 ? '50% (Proses)' : '100% (Selesai)');
-          const progBadgeColor = prog === 0 ? 'text-amber-400 bg-amber-950/80 border-amber-500/40' : (prog === 50 ? 'text-blue-400 bg-blue-950/80 border-blue-500/40' : 'text-emerald-400 bg-emerald-950/80 border-emerald-500/40');
+          const progLabel = prog === 0 ? '0% (Sebelum)' : (prog === 50 ? '50% (Proses)' : (prog === 100 ? '100% (Selesai)' : `Foto #${prog}`));
+          const progBadgeColor = prog === 0 ? 'text-amber-400 bg-amber-950/80 border-amber-500/40' : (prog === 50 ? 'text-blue-400 bg-blue-950/80 border-blue-500/40' : (prog === 100 ? 'text-emerald-400 bg-emerald-950/80 border-emerald-500/40' : 'text-cyan-400 bg-cyan-950/80 border-cyan-500/40'));
 
           if (photo) {
             if (photo.source === 'local') totalLocal++;
@@ -3090,12 +3161,11 @@
       const lonSubmit = lon || document.getElementById('gps-longitude')?.value || '106.790510';
 
       const allFilledPhotos = Object.values(assetPhotosState);
-      const isGlobalPhoto = photoUploadMode === 'global';
       const localCount = allFilledPhotos.filter(p => p.source === 'local').length;
       const imagesPayload = allFilledPhotos
         .filter(p => p.b64 || (p.rawUrl && !String(p.rawUrl).startsWith('/')))
         .map(p => ({
-          funcloc: (isGlobalPhoto || p.funcloc === 'GLOBAL' || !p.funcloc) ? null : (p.funcloc || p.slotFuncloc),
+          funcloc: (p.funcloc === 'GLOBAL' || !p.funcloc) ? null : (p.funcloc || p.slotFuncloc),
           progress: p.progress,
           image: p.b64 || p.rawUrl
         }));
@@ -3104,13 +3174,17 @@
         log('[FOTO][PERINGATAN] 0 foto dikirim padahal ada foto lokal — periksa state foto.');
       }
 
-      log(`Menyiapkan data simpan (${isFinal ? 'FINALISASI KE KARES' : 'DRAFT'}) : ${itemsPayload.length} butir form, ${imagesPayload.length} total foto dokumentasi ...`);
+      const targetRole = getSubmitTargetLabel();
+      log(`Menyiapkan data simpan (${isFinal ? `FINALISASI KE ${targetRole.toUpperCase()}` : 'DRAFT'}) : ${itemsPayload.length} butir form, ${imagesPayload.length} total foto dokumentasi ...`);
       try {
         const res = await fetch('/api/save-checklist', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({
             hid: activeHid,
+            is_final: Boolean(isFinal),
+            m_checklist_id: activeMChecklistId,
+            tipe_kegiatan: Number((activeDetail && String(activeDetail.id || '') === String(activeHid || '') ? activeDetail.tipe_kegiatan : 0) || activeTypeId || 2),
             items: itemsPayload,
             evaluation: evaluation,
             ppka: ppkaPayload,
@@ -3137,7 +3211,7 @@
           if (allFilledPhotos.length > 0 && imagesPayload.length === 0) {
             alert(`[PERINGATAN] Lembar tersimpan, tetapi 0 dari ${allFilledPhotos.length} foto lokal dikirim. Cek console.`);
           } else if (isFinal) {
-            alert(`BERHASIL!\nLembar Perawatan WO #${activeHid} telah dikirim final ke Kares.\nWaktu pekerjaan & personil telah tercatat.`);
+            alert(`BERHASIL!\nLembar WO #${activeHid} telah dikirim final ke ${targetRole}.\nWaktu pekerjaan & personil telah tercatat.`);
             closeFinalConfirmationModal();
             clearWOCacheForAccount();
             await loadWOs(true);

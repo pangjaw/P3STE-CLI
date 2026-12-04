@@ -2,6 +2,160 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
+## 2026-12-04 — foto per-aset terkirim global & status REJECTED tidak terlihat (SELESAI)
+
+Gejala/akar masalah:
+- WO 3526 (HID 910695) 3 foto slot per-aset tersimpan `funcloc: null`; kaur memfilter per funcloc → kosong.
+- `detectDefaultPhotoMode` memaksa `'global'` bila ada foto server `funcloc: null` atau jumlah foto <= 3
+  (self-reinforcing), dan `'SERAT OPTIK'` ada di `globalKeywords`.
+- `initAssetPhotos` menimpa `photoUploadMode` setiap reload (draft/final/refresh), pilihan user tidak dipersist.
+- Payload men-null-kan funcloc semua foto saat mode ter-flip ke global.
+- Badge daftar WO tidak membaca `is_rejected`; tidak ada filter/pill REJECTED.
+
+Solusi:
+- `app_gui.html`: `funcloc` payload hanya null untuk slot `GLOBAL`/kosong — foto per-aset tetap ter-tag.
+- `app_gui.html`: mode foto disimpan per WO di `localStorage['p3ste_photo_mode_<hid>']`; pilihan user menang
+  atas heuristik, heuristik hanya untuk WO yang belum pernah dipilih.
+- `app_gui.html`: hapus `hasNullFl` dan `serverImgs.length <= 3` dari `detectDefaultPhotoMode`.
+- `app_gui.html`: badge + banner merah/amber `REJECTED` di daftar dan panel aktif; form tetap editable.
+- `app_gui.html` + `web_server.py`: pill filter REJECTED. KAI tidak punya kode status khusus (status 6/7 kosong);
+  WO rejected = `status=4` + `is_rejected: true`, jadi `/api/wos?rejected=1` memakai `status=4` lalu menyaring.
+
+Verifikasi:
+- Extract `<script>` → `node --check` OK.
+- `python -m py_compile web_server.py` OK.
+- Uji logika payload: per-aset → `TRA11353`, slot global → `null`.
+- Live GET (read-only): status 4 = 9 WO, 7 di antaranya `is_rejected: true`.
+- Task 4 (kirim ulang 3 foto 910695) TIDAK dijalankan — butuh izin eksplisit user.
+
+---
+
+## 2026-12-04 — WO wait kaur/done masih bisa diedit; status REJECTED tidak terlihat (TAHAP A, keputusan masuk)
+
+Gejala/pertanyaan:
+- Mobile P3STE mengunci WO setelah submit; apakah web app kita masih bisa edit WO `wait kaur`/`done`?
+
+Akar masalah (bukti):
+- `app_gui.html:1247-1273` — `rawStatus` hanya untuk warna badge; `selectWO` `:1479-1483` tidak mengunci apa pun.
+- `app_gui.html:494,497` — tombol simpan draft/final aktif untuk semua status; `executeSavePayload` tanpa cek status.
+- `web_server.py:572-664` — `/api/save-checklist` tanpa cek status; `p3ste_client.save_checklist` juga.
+- Bukti E2E 2026-12-01: POST pada 959413 (sudah submitted) diterima `200`; POST pada 960191 mengubah status. KAI tidak menolak tulisan pada WO submitted — kunci mobile murni client-side.
+- `is_rejected` tidak pernah dibaca GUI (`app_gui.html:1247-1253`), badge hanya mengenal process/done/wait; pill filter hanya SEMUA/PROCESS/SELESAI/BARU (`:84-87`).
+
+Keputusan user (2026-12-04):
+- WO wait kaur/kares **sengaja tetap bisa diedit** (banyak foto salah perlu diperbaiki) — gerbang kunci DIBATALKAN.
+- WO **rejected** harus bisa diedit ulang, tampil badge "REJECTED", dan ada filter "Rejected".
+
+Rencana: bagian "Item 2" di `PLAN.md` (task 6-8: badge/banner rejected, pill filter REJECTED, dokumentasi). Kode status KAI untuk rejected belum diketahui — dicek live (GET) saat eksekusi. Belum ada kode diubah.
+
+## 2026-12-04 — foto per-aset terkirim sebagai baris global, kaur lihat kosong (TAHAP A)
+
+Gejala:
+- WO 3526 (HID 910695, PERAWATAN SERAT OPTIK 1 BULANAN, aset tunggal TRA11353, wait kaur): user upload 3 foto ke slot per aset, tetapi di KAI semua `image_kegiatan` tersimpan `funcloc: null` → tampilan kaur (filter per funcloc) kosong.
+
+Akar masalah (bukti, 2 sub-agent):
+- `app_gui.html:2278` — `'SERAT OPTIK'` ada di `globalKeywords` → `detectDefaultPhotoMode` selalu memaksa mode `global` untuk judul WO ini.
+- `app_gui.html:2336` — `initAssetPhotos` menimpa `photoUploadMode` tiap detail dimuat ulang (setelah simpan draft/final, refresh, ganti WO); pilihan user tidak pernah dipersist.
+- `app_gui.html:3133-3137` — payload `funcloc: (isGlobalPhoto || p.funcloc === 'GLOBAL' || !p.funcloc) ? null : ...` → saat mode ter-flip ke global, semua funcloc di-null walau foto diunggah ke slot per aset.
+- `app_gui.html:2273-2274` — `hasNullFl`/`serverImgs.length <= 3` memaksa global; sekali ada foto null, mode terkunci global (self-reinforcing).
+- Pembanding sehat: HID 960191 (3 foto satu aset WSL11089) semua funcloc terisi → tampilan kaur tidak rusak; payload kita yang salah.
+- Rinci live: `%TEMP%\opencode\foto\detail_910695.json`.
+
+Rencana: `PLAN.md` (5 task; task 4 opsional re-tag 3 foto lama di 910695, butuh izin eksplisit). Belum ada kode diubah.
+
+## 2026-12-04 — tombol submit WO Perawatan (3978) keliru bertuliskan "KIRIM FINAL KE QC" (TAHAP A)
+
+Gejala:
+- Saat memilih WO Perawatan `3978/KP.401/XI/D.1/OSV/2026` (`hid=959579`, `PERAWATAN SERAT OPTIK 1 BULANAN`), tombol kanan bawah tampil sebagai **`🏆 KIRIM FINAL KE QC`**, bukan `KIRIM FINAL KE KAUR`.
+
+Akar Masalah:
+- Di [app_gui.html:1438-1456](file:///d:/02.%20Sintelis/UPT%20Resor%20Sintelis%201.21%20Bogor/Server/P3STE-CLI/app_gui.html#L1438-L1456), `selectWO()` langsung memanggil `updateSubmitButtonLabel()` sebelum `activeDetail` di-reset (`activeDetail = {}`) dan sebelum `await loadActiveWODetail(hid)`. Karena `getSubmitTargetLabel()` mendahulukan `activeDetail?.tipe_kegiatan` di atas `activeTypeId`, sisa `activeDetail` dari WO Pemeriksaan yang dibuka sebelumnya (`tipe_kegiatan: 1`) membuat label berubah ke `QC`; lalu setelah `activeDetail` WO `3978` (`tipe_kegiatan: 2`) dimuat (`1653`, `1664`), `applyActiveWODetailToUI()` tidak memanggil ulang `updateSubmitButtonLabel()`.
+- Ditemukan juga efek samping edit sebelumnya di `openPhotoViewer()` ([app_gui.html:2818-2824](file:///d:/02.%20Sintelis/UPT%20Resor%20Sintelis%201.21%20Bogor/Server/P3STE-CLI/app_gui.html#L2818-L2824)) serta `m_checklist_id` yang belum ikut tersimpan di `compactWOItem()` (`1189-1199`).
+
+Rencana: `PLAN.md` (2 task di `app_gui.html`).
+
+Solusi (Tahap B):
+- `app_gui.html`:
+  - Menambah `m_checklist_id` di `compactWOItem(w)`.
+  - Mereset `activeDetail = {}` di awal `selectWO()`, membatasi pembacaan `activeDetail.tipe_kegiatan` hanya bila `String(activeDetail.id || '') === String(activeHid || '')` (di `getSubmitTargetLabel()` & `executeSavePayload()`), dan memanggil `updateSubmitButtonLabel()` di akhir `applyActiveWODetailToUI()`.
+  - Menghapus sisipan pembaruan `#cfm-modal-*` yang tidak semestinya di `openPhotoViewer()`.
+
+File berubah: `app_gui.html`, `PLAN.md`, `PROGRESS.md`, `vault/Changelog_dan_Bugfix.md`.
+
+Hasil verifikasi:
+- Ekstraksi `<script>` `app_gui.html` + `node --check` → exit `0`.
+- `rg -n "cfm-modal-title" app_gui.html` → hanya di HTML (`582`) dan `showFinalConfirmationModal()` (`2222`).
+
+
+## 2026-12-04 — evaluasi/kegiatan (`activity`) & tombol Submit (`/checklist/done`: Perawatan→Kaur, Pemeriksaan→QC) (TAHAP A, bukti APK & WO 3978)
+
+Gejala:
+- Setelah simpan WO dari web app (`POST /checklist/save`), 4 field evaluasi (`result`, `change_component`, `identification_problem`, `plan_problem`) kembali `null` di `GET /checklist/detail/{hid}`.
+- Menekan tombol final di [app_gui.html:497](file:///d:/02.%20Sintelis/UPT%20Resor%20Sintelis%201.21%20Bogor/Server/P3STE-CLI/app_gui.html#L497) mengisi `submit_date` (mis. `2026-11-30 23:09:52` pada WO `3978`), tetapi status WO tetap tertahan di **`process`** (`4`). Label UI hardcoded "Kares", padahal Perawatan (PNC) mengirim ke **Kaur** (`wait kaur` → `wait kares` → `done`) dan Pemeriksaan (Kares) mengirim ke **QC** (`wait qc` → `done`).
+- Pada WO **Pemeriksaan** (`type_id=1`), `tipe_kegiatan` selalu dikirim `2` dan foto server berprogres `1` (`373950`, `863978`, `957799`) tersembunyi di grid `[0, 50, 100]`.
+
+Akar Masalah:
+- **Evaluasi (`activity`)**: `p3ste_client.py:582-589` menulis 4 field evaluasi ke `checklist_header`. Dekode Dart `PP` di `libapp.so` membuktikan `SubmitReq.toJson()` (`0x535c10`) menempatkan `Activity` (`0x52e284`) di key top-level **`"activity"`** (`0x535c40`), sedangkan `HeaderReq.toJson()` (`0x527188`) tidak memuat 4 field itu.
+- **Tombol Submit (`/checklist/done`) & Rute Role**: `executeSavePayload` ([app_gui.html:3109-3126](file:///d:/02.%20Sintelis/UPT%20Resor%20Sintelis%201.21%20Bogor/Server/P3STE-CLI/app_gui.html#L3109-L3126)) selalu memanggil `/api/save-checklist` tanpa `is_final`, dan `web_server.py:648` selalu memanggil `POST /checklist/save`. Di `libapp.so`, baik Perawatan maupun Pemeriksaan memakai endpoint **`POST /checklist/done`** (`ApiEndpoints[35]` di `0x86dd94`, dari `0x5267cc` → `0x86be08` → `0x86c070`); transisi status di server & tabel status APK (`0x4462f4..0x446320`, `0x61f814..0x61f82c`): Perawatan → `'wait kaur'` (`2`) lalu `'wait kares'` (`3`), sedangkan Pemeriksaan → `'wait qc'`.
+- **Khusus Pemeriksaan (`type_id=1`)**: `p3ste_client.py:579,618` mem-hardcode `"tipe_kegiatan": 2` (seharusnya `1`), dan `app_gui.html:2381,2449` hanya me-loop `[0, 50, 100]` padahal foto Pemeriksaan di server KAI memakai `progress: 1`.
+- **Bukti WO `3978` (`hid=959579`)**: Uji `POST /checklist/save` dengan `"activity": {"result": "Baik", ...}` langsung menyimpan ke-4 field evaluasi (6 foto utuh), menyamai struktur WO `3977` (`959574`, `'wait kaur'`).
+
+Rencana: `PLAN.md` (3 task di `p3ste_client.py`, `web_server.py`, `app_gui.html`).
+
+Solusi (Tahap B):
+- `p3ste_client.py`: memindahkan 4 key evaluasi ke `payload["activity"]` (fallback `"-"`), menambah parameter `end_time`, `m_checklist_id`, `tipe_kegiatan`, dan `is_final` (`POST /checklist/done` saat `is_final=True`, `POST /checklist/save` saat `False`), mengisi `header_data["end"]` otomatis dari `order_confirmation[-1]`, menormalisasi `pnc` ke integer, serta memperbarui komentar status (`2 = WAIT KAUR`).
+- `web_server.py`: meneruskan `is_final`, `m_checklist_id`, dan `tipe_kegiatan` pada `/api/save-checklist`.
+- `app_gui.html`: menyimpan `activeMChecklistId` & `activeTypeId` saat `selectWO()`, mengirim `is_final`, `m_checklist_id`, `tipe_kegiatan` ke `/api/save-checklist`, meluruskan label tombol/modal/alert dinamis (`Kaur` untuk Perawatan, `QC` untuk Pemeriksaan), menambah warna badge `wait kaur`/`wait_kaur`/`wait qc`/`wait_qc`, dan merender progres foto ekstra (seperti `progress: 1` pada Pemeriksaan dari server KAI).
+
+File berubah: `p3ste_client.py`, `web_server.py`, `app_gui.html`, `PLAN.md`, `PROGRESS.md`, `vault/Changelog_dan_Bugfix.md`, `vault/Dashboard.md`.
+
+Hasil verifikasi:
+- `python -m py_compile p3ste_client.py` → OK.
+- `python -m py_compile web_server.py` → OK.
+- Dry-run `P3SteClient.save_checklist()` (`save` & `done`, `tipe_kegiatan` `2` & `1`) → `DRY-RUN OK`.
+- Ekstraksi `<script>` `app_gui.html` + `node --check` → exit `0`.
+
+
+## 2026-12-01 — uji E2E evaluasi: `/checklist/save` mengabaikan 4 key evaluasi (TAHAP B berhenti)
+
+Yang dieksekusi:
+- `p3ste_client.py:582-587` casing `Baik`/`Tidak Baik`; `p3ste_client.py` hapus salinan root + objek `kegiatan` di payload. `app_gui.html:1536` log jujur.
+- Verifikasi statis: `py_compile` OK, dry-run payload OK (`header result == "Baik"`, tanpa `kegiatan`).
+- Uji tulis nyata (akun 72347): 10 varian payload pada HID 959413 + 1 save pada HID 960191.
+
+Hasil (semua `POST /checklist/save`, dibaca ulang via `/checklist/detail`):
+- Header dengan `result:"Baik"`, `tipe_form`, `funcloc` → 200, `result` tetap `null`.
+- Header + 48 item nyata dari `/checklist/content` → `null`.
+- Header + `ppka` bermarker → `ppka` lama tidak berubah (isi header diabaikan).
+- Root `result`, root + `kegiatan`, header + root, root `evaluasi{}` → semua `null`.
+- `checklist_header` tanpa `start/longitude/latitude` → **422** (validator menuntut key itu), jadi struktur benar.
+- `result:"GARBAGE"` → 200, tidak divalidasi, tidak tersimpan.
+- HID 960191 (fresh, `submit_date` null): save tanpa `submit_date` → KAI mengisi `submit_date = header.start` dan WO pindah status 4. **Efek samping tercatat.**
+
+Kesimpulan: `/checklist/save` **tidak menulis** 4 key evaluasi; hanya menstempel `submit_date` dari `start`. Hipotesis "casing + duplikasi key" terbantah. Arah berikut: evaluasi kemungkinan ditulis `/checklist/done` (belum diuji, butuh izin) atau perlu capture traffic APK.
+
+Rencana + 3 opsi: lihat `PLAN.md`. Task 3 dibatalkan.
+
+## 2026-12-01 — evaluasi/kegiatan tetap `null` setelah simpan web (TAHAP A, bukti APK)
+
+Gejala:
+- WO 959413 disimpan dari web app jam 11:33 (respons 200), detail KAI tetap `result: null`.
+- APK mobile menampilkan bagian Kegiatan kosong.
+
+Bukti:
+- Server lokal sudah memakai kode terbaru (proses start 11:30:48, commit fix 11:24). `web_server.py:584,651` meneruskan `evaluation`.
+- Detail 959413: `ppka` true, `image_kegiatan` 3, `submit_date` terisi, 4 key evaluasi `null`.
+- Bedah `libapp.so` (Flutter AOT, APK `p3ste (3).apk`):
+  - Literal `Baik` / `Tidak Baik` / `tidak baik` ada dan direferensikan; `baik` lowercase **tanpa referensi `.text`**.
+  - Key `kegiatan` **tidak ada** di binary; `evaluasi` 0 hit. Field evaluasi dibaca dari satu sub-map yang set field-nya = `checklist_header`.
+  - Mobile mem-parse `checklist_header` sebagai raw sub-map (`0x4b02d8`) → payload dikirim balik utuh (termasuk `id`, `start`, `tipe_form`, `funcloc`, `waktu_pekerjaan`).
+  - Endpoint tetap `POST /checklist/save`; builder body statis tidak ditemukan (12.611 entri string tak ter-resolve).
+- Jadi pembeda: (1) casing `"baik"` vs `"Baik"`, (2) duplikasi key di root + wrapper `kegiatan` yang tidak dimiliki mobile, (3) header tidak di-round-trip.
+
+Rencana: `PLAN.md` (6 task). Task 1-2 = casing + hapus duplikasi; task 3 kondisional (round-trip header); task 5 = 1 POST uji bila user izinkan. Belum ada kode diubah.
+
+---
+
 ## 2026-12-01 — evaluasi/kegiatan `null` di server KAI (SELESAI kode; uji E2E pending)
 
 Gejala/akar masalah:

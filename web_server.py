@@ -182,7 +182,9 @@ class P3SteHandler(BaseHTTPRequestHandler):
             status = qs.get('status', [None])[0]
             date_filter = qs.get('date', [None])[0]
             type_filter = qs.get('type', [None])[0]
-            status_int = int(status) if status and status.isdigit() else None
+            rejected_only = qs.get('rejected', [None])[0] in ('1', 'true', 'True')
+            # Rejected selalu berstatus 4 (process) di KAI; tidak ada kode status khusus.
+            status_int = 4 if rejected_only else (int(status) if status and status.isdigit() else None)
             try:
                 # ponytail: filter tipe sebelum paginasi; limit 5 halaman KAI untuk hindari hang
                 # Upgrade path: implementasi filter di endpoint KAI atau cache prediktif multi-halaman
@@ -217,6 +219,36 @@ class P3SteHandler(BaseHTTPRequestHandler):
                     else:
                         kept = list(page_items)
                     return kept
+
+                # Filter REJECTED: pindai halaman status 4 lalu saring is_rejected (client-side di server)
+                if rejected_only:
+                    first_total = res.get('content', {}).get('total', 0) or 0
+                    scan_total_pages = min(max_pages, max(1, (first_total + limit - 1) // limit))
+                    pages_res = {}
+                    if scan_total_pages > 1:
+                        pages_res = client.get_daftar_perawatan_pages_parallel(
+                            list(range(2, scan_total_pages + 1)),
+                            status=status_int,
+                            tanggal_program=date_filter,
+                            limit=limit
+                        )
+                    rejected_items = []
+                    for p in range(1, scan_total_pages + 1):
+                        r = res if p == 1 else pages_res.get(p)
+                        if not r or r.get('status') == 401 or 'content' not in r:
+                            continue
+                        rejected_items.extend([it for it in collect_page(r) if it.get('is_rejected')])
+                    start = max(0, (page - 1) * limit)
+                    self.send_json({
+                        'status': 200,
+                        'content': {
+                            'page': page,
+                            'limit': limit,
+                            'total': len(rejected_items),
+                            'data': rejected_items[start:start + limit]
+                        }
+                    })
+                    return
 
                 raw_items.extend(collect_page(res))
                 total_from_kai = res.get('content', {}).get('total', 0) or 0
@@ -595,6 +627,9 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 wo_title = data.get('wo_title', f'WO #{hid}')
                 latitude = data.get('latitude', '-6.597140')
                 longitude = data.get('longitude', '106.790510')
+                is_final = bool(data.get('is_final', False))
+                m_checklist_id = data.get('m_checklist_id')
+                tipe_kegiatan = data.get('tipe_kegiatan', 2)
                 images = data.get('images')
                 formatted_images = None
                 if images is not None and isinstance(images, list):
@@ -655,7 +690,10 @@ class P3SteHandler(BaseHTTPRequestHandler):
                         submit_date=submit_date,
                         latitude=latitude,
                         longitude=longitude,
-                        image_kegiatan=formatted_images
+                        image_kegiatan=formatted_images,
+                        m_checklist_id=m_checklist_id,
+                        tipe_kegiatan=tipe_kegiatan,
+                        is_final=is_final
                     )
                     if res.get('status') == 200 and order_conf:
                         save_daily_schedule(base_date, hid, wo_title, order_conf)
