@@ -418,8 +418,9 @@ class P3SteClient:
         Endpoint resmi checklist perawatan
         status:
           1 = NEW (Belum dikerjakan / Baru)
+          2 = WAIT KAUR (Menunggu verifikasi Kaur; Pemeriksaan -> wait qc)
+          3 = WAIT KARES (Menunggu verifikasi Kares)
           4 = PROCESS (Sedang dikerjakan)
-          3 = WAIT KARES (Menunggu verifikasi)
           5 = DONE (Selesai)
         """
         url = f"{BASE_URL}/checklist"
@@ -560,10 +561,13 @@ class P3SteClient:
     def save_checklist(self, checklist_header_id, checklist_items, start_time=None, 
                        longitude="106.8", latitude="-6.2", evaluation=None,
                        order_confirmation=None, ppka=None, pnc=None, submit_date=None,
-                       image_kegiatan=None):
+                       image_kegiatan=None, end_time=None, m_checklist_id=None,
+                       tipe_kegiatan=2, is_final=False):
         """
-        Menyimpan butir isian checklist, evaluasi, order confirmation (jam), ppka, pnc, submit_date, dan image_kegiatan (foto 0, 50, 100%).
+        Menyimpan atau mengirim final (/checklist/done) butir checklist, activity (evaluasi),
+        order confirmation (jam), ppka, pnc, submit_date, dan image_kegiatan.
         """
+        tk_val = int(tipe_kegiatan or 2)
         if not start_time:
             if order_confirmation and len(order_confirmation) > 0 and order_confirmation[0].get("actual_start_date"):
                 start_time = order_confirmation[0].get("actual_start_date")
@@ -571,20 +575,31 @@ class P3SteClient:
                 from datetime import datetime
                 start_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+        if not end_time and order_confirmation and len(order_confirmation) > 0:
+            end_time = order_confirmation[-1].get("actual_end_date")
+
         header_data = {
             "id": int(checklist_header_id),
             "start": str(start_time),
             "longitude": str(longitude),
             "latitude": str(latitude),
-            "tipe_kegiatan": 2
+            "tipe_kegiatan": tk_val
         }
+        if end_time:
+            header_data["end"] = str(end_time)
+        if m_checklist_id is not None and str(m_checklist_id).strip().isdigit():
+            header_data["m_checklist_id"] = int(m_checklist_id)
 
+        activity_data = None
         if evaluation and isinstance(evaluation, dict):
-            res_val = str(evaluation.get("result", "baik")).lower()
-            header_data["result"] = res_val
-            header_data["change_component"] = str(evaluation.get("change_component", "-"))
-            header_data["identification_problem"] = str(evaluation.get("identification_problem", "-"))
-            header_data["plan_problem"] = str(evaluation.get("plan_problem", "-"))
+            res_map = {"baik": "Baik", "tidak baik": "Tidak Baik", "-": "-"}
+            res_val = res_map.get(str(evaluation.get("result", "baik")).strip().lower(), "-")
+            activity_data = {
+                "result": res_val,
+                "change_component": str(evaluation.get("change_component") or "").strip() or "-",
+                "identification_problem": str(evaluation.get("identification_problem") or "").strip() or "-",
+                "plan_problem": str(evaluation.get("plan_problem") or "").strip() or "-"
+            }
 
         officer_payload = None
         if ppka and isinstance(ppka, dict):
@@ -613,20 +628,11 @@ class P3SteClient:
         payload = {
             "checklist_header": header_data,
             "checklist": checklist_items,
-            "tipe_kegiatan": 2
+            "tipe_kegiatan": tk_val
         }
 
-        if evaluation and isinstance(evaluation, dict):
-            payload["result"] = header_data.get("result")
-            payload["change_component"] = header_data.get("change_component")
-            payload["identification_problem"] = header_data.get("identification_problem")
-            payload["plan_problem"] = header_data.get("plan_problem")
-            payload["kegiatan"] = {
-                "result": header_data.get("result"),
-                "change_component": header_data.get("change_component"),
-                "identification_problem": header_data.get("identification_problem"),
-                "plan_problem": header_data.get("plan_problem")
-            }
+        if activity_data is not None:
+            payload["activity"] = activity_data
 
         if order_confirmation:
             payload["order_confirmation"] = order_confirmation
@@ -636,7 +642,14 @@ class P3SteClient:
             payload["officer"] = officer_payload
 
         if pnc:
-            payload["pnc"] = pnc
+            norm_pnc = []
+            for p in pnc:
+                val = p.get("nipp") if isinstance(p, dict) else p
+                s_val = str(val or "").strip()
+                if s_val.isdigit():
+                    norm_pnc.append(int(s_val))
+            if norm_pnc:
+                payload["pnc"] = norm_pnc
 
         if submit_date:
             payload["submit_date"] = str(submit_date)
@@ -649,7 +662,8 @@ class P3SteClient:
         if image_kegiatan is not None:
             payload["image_kegiatan"] = image_kegiatan
 
-        resp = self.request_with_retry("POST", f"{BASE_URL}/checklist/save", json=payload, timeout=45)
+        endpoint = "done" if is_final else "save"
+        resp = self.request_with_retry("POST", f"{BASE_URL}/checklist/{endpoint}", json=payload, timeout=45)
         res_json = resp.json()
         if res_json.get("status") == 200 and officer_payload and officer_payload.get("type") == "organic":
             o_nipp = officer_payload.get("nipp")
