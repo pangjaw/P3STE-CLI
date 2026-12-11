@@ -2282,6 +2282,7 @@
     // MULTI-ASSET PHOTO MANAGEMENT & SYNC SYSTEM
     // ==========================================
     let assetPhotosState = {}; // key: `${funcloc}_${progress}` => { funcloc, progress, source: 'server'|'local', url, b64, filename, size }
+    let assetPhotoConflicts = {}; // key: `${funcloc}_${progress}` => [foto alternatif]; kirim diblokir sampai user memilih
     let assetFolderPaths = {}; // key: funcloc => folder path string
     let assetPhotosEpoch = 0; // naik saat state foto WO diinisialisasi ulang
     let assetScanSeq = {}; // key: funcloc => urutan scan terbaru
@@ -2290,6 +2291,79 @@
     let scannedFolderPhotos = [];
     let targetUploadSlot = null; // { funcloc, progress }
     let photoUploadMode = 'auto'; // 'global' (1 baris mewakili seluruh WO) | 'per_asset' (1 baris per funcloc)
+
+    function getActivePhotoContract() {
+      // Kontrak progres foto hanya dari detail WO aktif yang cocok; tanpa bukti = perilaku lama.
+      const owned = activeDetail && String(activeDetail.id || '') === String(activeHid || '');
+      if (!owned) return 'perawatan';
+      const tk = Number(activeDetail.tipe_kegiatan || 0);
+      const tf = Number(activeDetail.tipe_form || 0);
+      return (tk === 1 && tf === 2) ? 'pemeriksaan' : 'perawatan';
+    }
+
+    function hasRealPhotoAssets() {
+      const fl = activeDetail && activeDetail.funcloc;
+      if (Array.isArray(fl) ? fl.length > 0 : !!fl) return true;
+      return !!(currentItems && currentItems.some(it => it.funcloc));
+    }
+
+    function apiToSlotProgress(progress, contract) {
+      const p = Number(progress);
+      if (contract !== 'pemeriksaan') return p;
+      if (p === 1) return 50;
+      if (p === 2) return 100;
+      return p;
+    }
+
+    function slotToApiProgress(progress, contract) {
+      const p = Number(progress);
+      if (contract !== 'pemeriksaan') return p;
+      if (p === 50) return 1;
+      if (p === 100) return 2;
+      return p;
+    }
+
+    function storeServerPhoto(entry) {
+      const key = `${entry.slotFuncloc}_${entry.progress}`;
+      const existing = assetPhotosState[key];
+      if (!existing) {
+        assetPhotosState[key] = entry;
+        return;
+      }
+      if (existing.rawUrl && entry.rawUrl && existing.rawUrl === entry.rawUrl) return;
+      // Jangan timpa diam-diam: simpan kandidat lain dan blokir kirim sampai dipilih.
+      const list = assetPhotoConflicts[key] || [];
+      list.push(entry);
+      assetPhotoConflicts[key] = list;
+    }
+
+    function resolvePhotoConflict(funcloc, progress, conflictIndex) {
+      const key = `${funcloc}_${progress}`;
+      const list = assetPhotoConflicts[key] || [];
+      const chosen = list[conflictIndex];
+      if (!chosen) return;
+      assetPhotosState[key] = chosen;
+      list.splice(conflictIndex, 1);
+      if (list.length) assetPhotoConflicts[key] = list; else delete assetPhotoConflicts[key];
+      renderAssetPhotoGrid();
+    }
+
+    function discardPhotoConflict(funcloc, progress, conflictIndex) {
+      const key = `${funcloc}_${progress}`;
+      const list = assetPhotoConflicts[key] || [];
+      if (!list[conflictIndex]) return;
+      list.splice(conflictIndex, 1);
+      if (list.length) assetPhotoConflicts[key] = list; else delete assetPhotoConflicts[key];
+      renderAssetPhotoGrid();
+    }
+
+    function blockIfUnresolvedPhotoConflicts() {
+      const keys = Object.keys(assetPhotoConflicts);
+      if (keys.length === 0) return false;
+      alert(`Ada ${keys.length} slot foto dengan lebih dari satu kandidat (mis. foto lama 50% dan foto baru). Pilih satu foto pada setiap slot bertanda ⚠ sebelum menyimpan atau mengirim.`);
+      log(`[FOTO][BLOKIR] ${keys.length} slot foto belum diselesaikan: ${keys.join(', ')}`);
+      return true;
+    }
 
     function detectDefaultPhotoMode(title, assetList) {
       const t = (title || '').toUpperCase();
@@ -2369,20 +2443,28 @@
       assetPhotosEpoch += 1;
       assetScanSeq = {};
       assetPhotosState = {};
+      assetPhotoConflicts = {};
       const assetList = getActiveAssetList();
       const serverImgs = activeDetail.image_kegiatan || [];
+      const contract = getActivePhotoContract();
 
-      // Mode foto: pilihan user (tersimpan per WO) menang atas heuristik
-      photoUploadMode = loadPhotoModePreference() || detectDefaultPhotoMode(activeTitle, assetList);
+      // Mode foto: pilihan user (tersimpan per WO) menang atas heuristik.
+      // Pemeriksaan form 2 default per aset bila ada aset riil, agar unggahan baru tidak ber-funcloc null.
+      photoUploadMode = loadPhotoModePreference()
+        || ((contract === 'pemeriksaan' && hasRealPhotoAssets()) ? 'per_asset' : detectDefaultPhotoMode(activeTitle, assetList));
       updatePhotoModeToggleUI();
 
-      // Muat foto dokumentasi yang tersimpan di server KAI (image_kegiatan)
+      // Muat foto dokumentasi yang tersimpan di server KAI (image_kegiatan).
+      // Pemeriksaan tipe_form=2 menyimpan 0/1/2 per aset; slot UI tetap 0/50/100.
+      // Tipe lain memakai perilaku lama: progres apa adanya dan mode global melebur ke GLOBAL.
       serverImgs.forEach(s => {
         const rawFl = s.funcloc;
-        const sFl = (!rawFl || photoUploadMode === 'global') ? 'GLOBAL' : (rawFl || assetList[0]?.id || 'GLOBAL');
-        const sProg = Number(s.progress);
-        const key = `${sFl}_${sProg}`;
-        assetPhotosState[key] = {
+        const isExam = contract === 'pemeriksaan';
+        const sFl = isExam
+          ? (rawFl || 'GLOBAL')
+          : ((!rawFl || photoUploadMode === 'global') ? 'GLOBAL' : (rawFl || assetList[0]?.id || 'GLOBAL'));
+        const sProg = isExam ? apiToSlotProgress(Number(s.progress), contract) : Number(s.progress);
+        const entry = {
           funcloc: rawFl || null,
           slotFuncloc: sFl,
           progress: sProg,
@@ -2392,6 +2474,8 @@
           size: 'Cloud KAI',
           rawUrl: s.image
         };
+        if (isExam) storeServerPhoto(entry);
+        else assetPhotosState[`${sFl}_${sProg}`] = entry;
       });
 
       renderAssetPhotoGrid();
@@ -2434,12 +2518,29 @@
 
       const rawAssetList = getActiveAssetList();
       const isGlobal = photoUploadMode === 'global';
-      const displayAssetList = isGlobal ? [{
+      const isExam = getActivePhotoContract() === 'pemeriksaan';
+      const globalRow = {
         id: 'GLOBAL',
         desc: activeTitle || `Dokumentasi Seluruh WO #${activeHid}`,
         isGlobal: true,
         originalAssets: rawAssetList
-      }] : rawAssetList;
+      };
+      // Pemeriksaan form 2: tampilkan semua foto tersimpan (GLOBAL historis maupun per aset)
+      // di kedua mode agar konflik tidak tersembunyi dan kartu lama tetap bisa diselesaikan.
+      const photoSlotIds = Array.from(new Set(
+        [...Object.keys(assetPhotosState), ...Object.keys(assetPhotoConflicts)]
+          .map(k => k.slice(0, k.lastIndexOf('_')))
+      )).filter(Boolean);
+      const extraAssetRows = photoSlotIds
+        .filter(id => id !== 'GLOBAL' && !rawAssetList.some(a => a.id === id))
+        .map(id => ({ id, desc: 'Foto tersimpan' }));
+      const displayAssetList = !isExam
+        ? (isGlobal ? [globalRow] : rawAssetList)
+        : (isGlobal
+          ? [globalRow, ...photoSlotIds
+            .filter(id => id !== 'GLOBAL')
+            .map(id => rawAssetList.find(a => a.id === id) || { id, desc: 'Foto tersimpan' })]
+          : [...(photoSlotIds.includes('GLOBAL') ? [globalRow] : []), ...rawAssetList, ...extraAssetRows]);
 
       let totalSlots = displayAssetList.length * 3;
       let totalFilled = 0;
@@ -2528,6 +2629,7 @@
           const photo = assetPhotosState[key];
           const progLabel = prog === 0 ? '0% (Sebelum)' : (prog === 50 ? '50% (Proses)' : (prog === 100 ? '100% (Selesai)' : `Foto #${prog}`));
           const progBadgeColor = prog === 0 ? 'text-amber-400 bg-amber-950/80 border-amber-500/40' : (prog === 50 ? 'text-blue-400 bg-blue-950/80 border-blue-500/40' : (prog === 100 ? 'text-emerald-400 bg-emerald-950/80 border-emerald-500/40' : 'text-cyan-400 bg-cyan-950/80 border-cyan-500/40'));
+          const conflictOpts = assetPhotoConflicts[key] || [];
 
           if (photo) {
             if (photo.source === 'local') totalLocal++;
@@ -2561,6 +2663,17 @@
                     <button onclick="deleteSinglePhoto('${asset.id}', ${prog})" class="px-1.5 py-0.5 bg-rose-950/80 hover:bg-rose-800 text-rose-300 rounded text-[10px]" title="Kosongkan foto pada slot ini">✕</button>
                   </div>
                 </div>
+                ${conflictOpts.length ? `
+                <div class="p-2 bg-rose-950/40 border-t border-rose-700/50 text-[10px] space-y-1">
+                  <div class="text-rose-300 font-bold">⚠ ${conflictOpts.length} foto lain di slot ini — pilih satu sebelum kirim.</div>
+                  ${conflictOpts.map((c, ci) => `
+                  <div class="flex items-center gap-2">
+                    <img src="${c.url}" alt="kandidat" class="w-10 h-8 object-cover rounded border border-rose-500/40">
+                    <span class="text-slate-300 font-mono truncate flex-1" title="${c.filename}">${c.filename}</span>
+                    <button onclick="resolvePhotoConflict('${asset.id}', ${prog}, ${ci})" class="px-2 py-0.5 bg-rose-700 hover:bg-rose-600 text-white rounded">Pakai</button>
+                    <button onclick="discardPhotoConflict('${asset.id}', ${prog}, ${ci})" class="px-1.5 py-0.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded" title="Buang foto alternatif ini">✕</button>
+                  </div>`).join('')}
+                </div>` : ''}
               </div>
             `;
           } else {
@@ -2594,9 +2707,15 @@
       const statsEl = document.getElementById('photo-global-stats');
       if (statsEl) {
         if (isGlobal) {
-          statsEl.innerText = `Mode Global (1 Baris) • ${totalFilled}/3 Foto (${totalServer} di Cloud, ${totalLocal} Siap Unggah)`;
+          if (isExam) {
+            const extraAssets = displayAssetList.length - 1;
+            statsEl.innerText = `Mode Global (1 Baris)${extraAssets > 0 ? ` + ${extraAssets} Aset Tersimpan` : ''} • ${totalFilled}/${totalSlots} Foto (${totalServer} di Cloud, ${totalLocal} Siap Unggah)`;
+          } else {
+            statsEl.innerText = `Mode Global (1 Baris) • ${totalFilled}/3 Foto (${totalServer} di Cloud, ${totalLocal} Siap Unggah)`;
+          }
         } else {
-          statsEl.innerText = `${rawAssetList.length} Aset • ${totalFilled}/${totalSlots} Foto (${totalServer} di Cloud, ${totalLocal} Siap Unggah)`;
+          const shownAssets = isExam ? displayAssetList.length : rawAssetList.length;
+          statsEl.innerText = `${shownAssets} Aset • ${totalFilled}/${totalSlots} Foto (${totalServer} di Cloud, ${totalLocal} Siap Unggah)`;
         }
       }
 
@@ -2730,6 +2849,7 @@
       const key = `${funcloc}_${progress}`;
       if (assetPhotosState[key]) {
         delete assetPhotosState[key];
+        delete assetPhotoConflicts[key];
         log(`[FOTO] Foto lokal untuk [${funcloc}] ${progress}% dihapus.`);
         renderAssetPhotoGrid();
       }
@@ -3085,6 +3205,8 @@
         return;
       }
 
+      if (blockIfUnresolvedPhotoConflicts()) return;
+
       const isFinal = type === 'final';
       const storedPNC = getStoredSelectedPNC() || [];
       const selectedPNC = Array.from(new Set([loggedInUserNipp || '72347', ...storedPNC]));
@@ -3128,6 +3250,8 @@
     }
 
     async function executeSavePayload({ isFinal, orderConf, selectedPNC, lat, lon }) {
+      if (blockIfUnresolvedPhotoConflicts()) return;
+
       const itemsPayload = currentItems
         .filter(it => it.result_type)
         .map(it => ({
@@ -3190,11 +3314,12 @@
 
       const allFilledPhotos = Object.values(assetPhotosState);
       const localCount = allFilledPhotos.filter(p => p.source === 'local').length;
+      const photoContract = getActivePhotoContract();
       const imagesPayload = allFilledPhotos
         .filter(p => p.b64 || (p.rawUrl && !String(p.rawUrl).startsWith('/')))
         .map(p => ({
           funcloc: (p.funcloc === 'GLOBAL' || !p.funcloc) ? null : (p.funcloc || p.slotFuncloc),
-          progress: p.progress,
+          progress: slotToApiProgress(p.progress, photoContract),
           image: p.b64 || p.rawUrl
         }));
       log(`[FOTO] Mengirim ${imagesPayload.length} foto (${localCount} lokal) ke server.`);

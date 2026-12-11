@@ -26,6 +26,7 @@ Tujuan: agar agent berikutnya tidak mengulang analisa. Rencana detail di `PLAN.m
 - `958520`/`958521` (`created_by 72347`, finalisasi skrip kita 2026-11-30): `result: "baik"`.
 - Pindai 50 WO status `process`: **50/50** `result: "baik"`; `created_by` 64465 / 69810 / 69699 / 75276; semua punya `submit_date`. Tidak ada satu pun milik alur web kita hari ini.
 - WO status 1 (baru): `submit_date` & `result` `null` (contoh 960201, 960196, 960191, 960188).
+- `2026-12-11` GET read-only kontrak foto Pemeriksaan: Pemeriksaan (`tipe_kegiatan=1`, `tipe_form=2`) dari aplikasi resmi menyimpan `image_kegiatan` dengan `progress` `0/1/2` per aset dan `funcloc` aset; contoh `957779` (`TRA50143`) dan `957781` (`TRA50422`, `created_by 46254`). `image_pemeriksaan` tetap `null`. WO web `958536` memakai `50` per aset, berbeda dari format pembanding; tangkapan QC menunjukkan slot kosong.
 
 ## 3. Bukti APK (`p3ste (3).apk`)
 

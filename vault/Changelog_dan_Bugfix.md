@@ -2,6 +2,27 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
+## 2026-12-11 — foto WO Pemeriksaan terlihat di web, kosong di Approval QC (PATCH WEB, UJI OFFLINE LULUS)
+
+Gejala/akar masalah:
+- WO `958536` rejected: web menunjukkan dua foto cloud, masing-masing di progres 50 untuk `SIN11735` dan `SIN11736`; Approval QC menunjukkan kedua baris aset kosong. GET detail teknisi mengonfirmasi dua entri `image_kegiatan` dengan `funcloc` benar; kedua JPEG terbaca. `image_pemeriksaan` bernilai `null`.
+- `app_gui.html:2452–2456,3191–3199`, `web_server.py:676–680`, dan `p3ste_client.py:662–666` memakai progres grid `0/50/100` tanpa pemetaan Pemeriksaan. Pembanding Pemeriksaan `957799` (`tipe_form=2`) menyimpan progres `1` di `image_kegiatan` dengan `image_pemeriksaan: null`. Perbedaan progres merupakan dugaan utama; kontrak slot dan respons QC belum diverifikasi.
+- GET `958535` menunjukkan dua foto per aset progres 50. GET `958537` menunjukkan `funcloc: null`, yang perlu dibedakan dari kasus `958536`. Belum ada bukti status rejected menghapus foto.
+
+Bukti Task 1 (GET read-only, 2026-12-11):
+- Pemeriksaan resmi `957779`/`957781` (`tipe_form=2`, `tipe_kegiatan=1`, `created_by=46254`, submit 2026-11-29) menyimpan tiga entri `image_kegiatan` untuk satu aset: `(TRA50143,0)`, `(TRA50143,1)`, `(TRA50143,2)` dan `(TRA50422,0/1/2)`; `image_pemeriksaan: null`.
+- Pemeriksaan resmi lain `936817`, `935522`, `957797`–`957799`, `958539`/`958540`/`958542` hanya berisi slot `progress=1` per aset. Aplikasi resmi mengizinkan parsial, minimal 1 foto.
+- Sebelum patch, grid/unggah web dan CLI memakai slot `0/50/100`. APK `p3ste_2.apk` memuat `foto-pemeriksaan-0/1/2` dan validasi minimal 1 foto.
+- Kontrak Pemeriksaan tipe form 2: field `image_kegiatan`, `funcloc` = kode aset untuk foto per aset, dan `progress` `0/1/2`. WO `958536` memakai `50`, berbeda dari format pembanding. Tampilan Approval QC belum diverifikasi langsung.
+
+Solusi:
+- `app_gui.html`: untuk Pemeriksaan tipe form 2, tampilkan foto `0/1/2` pada slot web `0/50/100` dan kirim balik sebagai `0/1/2`. Simpan kode aset asli dan tampilkan foto cloud lama pada kedua mode; `funcloc: null` historis dipertahankan. Jika dua foto menempati slot sama setelah pemetaan, pengguna harus memilih sebelum menyimpan. Perawatan dan Pemeriksaan tipe form 1 tetap memakai perilaku slot sebelumnya.
+- `web_server.py`: jika unduh foto cloud gagal, kembalikan HTTP 502 sebelum meneruskan simpan checklist ke KAI.
+
+Verifikasi:
+- `node --check` untuk blok `<script>`, `node test_photo_contract.js`, `node test_photo_folder.js`, `python -m py_compile web_server.py`, dan `git diff --check` lulus.
+- Fixture offline memverifikasi draft/final, data rejected `958536` dengan dua foto cloud, mode global/per aset, konflik slot, dan kompatibilitas Perawatan/form 1. Stub server memverifikasi unduh cloud gagal menghentikan simpan. Foto WO KAI belum dikirim ulang; tampilan Approval QC masih perlu konfirmasi.
+
 ## 2026-12-10 — foto folder tidak terganti pada slot per aset (SELESAI)
 
 Gejala/akar masalah:

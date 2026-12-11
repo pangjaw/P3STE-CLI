@@ -125,6 +125,7 @@ Mengambil status tersimpan, foto cloud yang sudah diunggah, personil, jam kerja,
   - `content.pnc`: Daftar teknisi yang tersimpan
   - `content.ppka` / `content.officer`: Data pengesahan PPKA
   - `content.order_confirmation`: Jadwal jam pengerjaan aset
+  - Catatan `image_kegiatan`: Perawatan memakai `progress` `0/50/100`; Pemeriksaan (`tipe_kegiatan=1`, `tipe_form=2`) memakai `0/1/2` per aset, satu entri per slot. Contoh resmi: `957779` (`TRA50143`) berisi tiga entri `funcloc: TRA50143` dengan `progress` `0`, `1`, `2`. `image_pemeriksaan` juga `null` pada WO Pemeriksaan yang dikirim aplikasi resmi, jadi field tujuan tetap `image_kegiatan`.
 
 ---
 
@@ -205,7 +206,7 @@ Menyimpan seluruh data isian checklist, foto 0%, 50%, 100%, evaluasi, personil P
 ### Validasi Kritis Payload:
 1. **`officer.type`**: Hanya menerima string literal `"organic"` atau `"non organic"` (dengan spasi). Tipe lain menghasilkan HTTP 422 Unprocessable Entity.
 2. **`image_kegiatan`**:
-   - `progress` harus integer `0`, `50`, atau `100`.
+   - `progress` mengikuti jenis kegiatan: Perawatan `0`, `50`, `100`; Pemeriksaan (`tipe_kegiatan=1`, `tipe_form=2`) `0`, `1`, `2`. Slot Pemeriksaan boleh parsial (aplikasi resmi minimal 1 foto).
    - String Base64 murni tanpa header `data:image/jpeg;base64,`.
    - Resolusi optimal: 1280x1280px (JPEG q82), ukuran berkas 100KB–250KB.
 3. **`pnc`**: Array of strings berisi NIPP teknisi pelaksana.

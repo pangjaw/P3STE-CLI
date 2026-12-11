@@ -642,12 +642,14 @@ class P3SteHandler(BaseHTTPRequestHandler):
                         if raw_b64.startswith('http://') or raw_b64.startswith('https://'):
                             try:
                                 f_res = client.request_with_retry('GET', raw_b64, timeout=20)
-                                if f_res.status_code == 200:
-                                    raw_b64 = base64.b64encode(f_res.content).decode('utf-8')
-                                else:
-                                    continue
                             except Exception:
-                                continue
+                                print('[!] Gagal mengunduh foto cloud sebelumnya.')
+                                self.send_json({'status': 502, 'message': 'Gagal mengunduh foto cloud sebelumnya.'}, status=502)
+                                return
+                            if f_res.status_code != 200:
+                                self.send_json({'status': 502, 'message': f'Gagal mengunduh foto cloud sebelumnya (HTTP {f_res.status_code}).'}, status=502)
+                                return
+                            raw_b64 = base64.b64encode(f_res.content).decode('utf-8')
                         elif ',' in raw_b64:
                             raw_b64 = raw_b64.split(',', 1)[1]
 

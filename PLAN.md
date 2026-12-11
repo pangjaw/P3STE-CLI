@@ -1,32 +1,28 @@
-# PLAN.md — Foto per aset tidak terganti saat menerapkan folder
+# PLAN.md — Foto Pemeriksaan terlihat di web, kosong di Approval QC
 
-Status: Selesai. Tahap B dikerjakan subagent `ds/deepseek-v4.1-flash` (thinking `low`); hasil verifikasi di `PROGRESS.md`.
+Status: Tahap C selesai. Patch web dan verifikasi offline lulus. Tampilan Approval QC dan data WO lama belum diuji ulang di KAI.
 
 ## Goal
 
-- `Terapkan Folder` mengganti foto slot 0/50/100 dengan berkas terbaru, baik path sama maupun berbeda. Kisi foto, penampil foto, dan data siap unggah memakai foto baru.
-- `Sama dgn Aset 1` dan `Samakan Folder ke Semua` memakai path yang sedang terlihat di input Aset 1. Folder parsial hanya mengganti slot yang ditemukan; slot lain dipertahankan.
+Pastikan foto WO Pemeriksaan yang dikirim dari web muncul di slot aset yang tepat pada Approval QC, termasuk setelah pengiriman ulang WO rejected. Pertahankan alur Perawatan dan foto lama sampai kontrak Pemeriksaan terverifikasi.
 
 ## Akar Masalah & Bukti
 
-Kasus gambar: WO HID `971512`, `AXL11574` (AXLE COUNTER ZP 13 MSG), tiga slot lokal **Siap Unggah**, nol foto cloud. Path target:
-
-```text
-D:\02. Sintelis\UPT Resor Sintelis 1.21 Bogor\Server\IMO\2026\10. OKTOBER\New folder\04_edited_photos\ZP 13 MSG
-```
-
-1. **Path sama: preview bisa tertahan cache.** `app_gui.html:2750–2772` sudah menimpa state slot, termasuk `b64`, setelah scan sukses. Kisi (`:2544–2545`) dan viewer (`:2819–2828`) membaca `url`, sedangkan payload (`:3163–3171`) membaca `b64`. `web_server.py:379–388,430–436` memberi URL yang hanya bergantung pada path dan mengizinkan cache publik selama 3.600 detik. Uji GET lokal pada salinan: timpa `0.jpg`, scan ulang; `b64` berubah, URL tetap sama. GET ke folder target mengembalikan HTTP 200 dan tiga file `0.jpg`, `50.jpg`, `100.jpg`; foto mengembalikan `Cache-Control: public, max-age=3600`. Varian `*.clean.jpg` tidak dipilih ketika trio nama standar tersedia (`cli.py:28–42`).
-2. **Path berbeda pada tombol salin/samakan: input baru kalah dari state lama.** `app_gui.html:2782–2810` mendahulukan `assetFolderPaths[firstFl]` dan menulis ulang input sebelum scan. Eksekusi fungsi aktual dengan stub DOM: input `folder-baru`, state `folder-lama`; kedua tombol memindai `folder-lama`. Sebaliknya, GET langsung ke folder berbeda yang lengkap menghasilkan URL dan `b64` baru; gagal ganti lewat `Terapkan Folder` pada folder lengkap berbeda belum terulang di uji ini.
-3. **Folder parsial: nama standar bisa diabaikan.** `cli.py:28–55,67–86` baru mengembalikan hasil langsung jika ketiga nama standar tersedia. Kalau tidak lengkap, hasil langsung tidak dipakai di fallback. Uji GET folder berbeda yang hanya berisi `0.jpg`: tidak ada slot terdeteksi untuk `AXL11574`; UI mempertahankan seluruh foto lama (`app_gui.html:2754–2758`).
+- WO `3964/KP.401/XI/D.1/OSV/2026` (`958536`, `tipe_kegiatan=1`, `tipe_form=2`): web teknisi menampilkan 2 dari 6 slot, dua foto **Cloud Server**, 0 lokal. Capture QC menampilkan tiga slot kosong per aset `SIN11735` dan `SIN11736`.
+- GET read-only `/api/wo-detail` (`web_server.py:289–304`, `p3ste_client.py:445–462`) mengembalikan `image_kegiatan`: `(SIN11735,50)` dan `(SIN11736,50)`, `image_pemeriksaan: null`, `images: []`. GET `/api/proxy-image` untuk keduanya memberi HTTP 200 dan JPEG dengan akun teknisi. Jadi dua foto tersimpan dan `funcloc` benar untuk WO ini; belum ada bukti akses gambar akun QC.
+- WEB: `app_gui.html:2368–2397,2452–2456` membaca `image_kegiatan` dan menyediakan slot `0/50/100` plus progres tambahan dari server. `app_gui.html:3191–3226` mengirim progres apa adanya. `web_server.py:633–680` meneruskan progres sebagai integer. `p3ste_client.py:628–666` menulis `image_kegiatan` untuk kedua tipe dan memilih `save` atau `done`; tidak ada pemetaan foto Pemeriksaan atau jalur khusus rejected. `app_gui.html:1489–1496` menangani banner rejected.
+- Task 1: Pemeriksaan resmi `957779` (`TRA50143`) dan `957781` (`TRA50422`), keduanya `tipe_form=2`, menyimpan `0/1/2` per aset di `image_kegiatan`; `image_pemeriksaan: null`. `957799` punya slot `1`. Perawatan `959579` memakai `0/50/100`. Tipe form 1 hanya punya bukti parsial (`0`/`1`); batasi patch pemetaan ke tipe form 2. Format `50` di WO `958536` tidak sesuai kontrak pembanding; tampilan QC sesudah koreksi belum diverifikasi.
+- `958535` punya pola serupa: dua foto per aset di progres 50. `958537` punya satu foto progres 50 dengan `funcloc: null`; itu kasus terpisah, bisa valid jika form/approval memang global. Belum ada bukti penolakan menghapus foto. Status rejected terlihat di tangkapan layar; endpoint detail teknisi tidak menyediakan status tersebut untuk kasus ini.
+- Risiko tambahan untuk kirim ulang: `web_server.py:642–650` diam-diam melewati URL foto lama bila unduh gagal. Ini belum terbukti terjadi pada WO contoh; dua JPEG masih bisa diunduh lewat jalur teknisi.
 
 ## Task berurutan — Tahap B oleh subagent
 
-1. **Perbaiki penerapan folder dan preview** — `app_gui.html:2284–2285,2735–2811`. Scan ulang tanpa cache dan beri URL preview versi baru pada setiap penerapan berhasil, atau gunakan isi foto langsung dari respons jika tipe gambar fallback tetap benar. Kisi dan viewer memakai URL dari state yang sama. Pakai input aktif Aset 1 lebih dahulu pada kedua tombol; input kosong menampilkan pesan, bukan memakai path lama. Abaikan respons scan lama jika scan lebih baru untuk aset sama sudah dimulai atau state foto WO sudah diinisialisasi ulang. Verifikasi dengan `node --check` pada blok `<script>` dan satu cek regresi runnable untuk path sama, path berbeda, salin/samakan, dan respons lama.
-2. **Kenali foto standar dari folder parsial** — `cli.py:18–86`. Pertahankan pencocokan `.jpg`, `.jpeg`, `.png` dan fallback nama berlabel aset untuk slot yang belum ditemukan. Nama standar yang ada harus tetap menang untuk slotnya. Verifikasi `python -m py_compile cli.py`, lalu uji trio lengkap, hanya `0.jpg`, campuran nama standar/berlabel, dan folder kosong dengan fixture sementara.
-3. **Verifikasi alur lokal** — `app_gui.html:2520–2545,2735–2828,3163–3171`; `web_server.py:342–406`. Jalankan ulang cek regresi, `node --check`, `python -m py_compile cli.py`, `git diff --check`. Ulangi scan path target `AXL11574` dan scan path sama/berbeda pada salinan sementara dengan kode terbaru; bila server aktif masih menjalankan kode lama, pakai server uji terisolasi tanpa login KAI. Pastikan foto ditemukan mengganti slot yang benar, foto tak ditemukan tetap ada, dan `b64` terbaru masuk ke payload tanpa mengirimnya. Catat hasil di `PROGRESS.md`.
+1. **Konfirmasi kontrak foto Pemeriksaan sebelum patch** — `p3ste_client.py:445–462,662–666`, `vault/API_Specification.md:107–128`, `handover.md:30–49`. User tidak punya akun QC. Gunakan dokumentasi, bukti aplikasi resmi yang tersedia, atau GET detail lewat akun teknisi untuk WO Pemeriksaan `tipe_form=2` yang fotonya dikirim dari aplikasi resmi. Bandingkan field, progres, dan `funcloc` dengan `958536`; bedakan kontrak kirim yang terbukti dari tampilan QC yang belum dicek. Jika bukti belum cukup, laporkan gap lewat `temuan.md`; jangan menebak pemetaan atau melakukan POST. Jika tersedia, petugas QC dapat mengonfirmasi tampilan tanpa memberikan kredensial.
+2. **Perbaiki alur sesuai kontrak yang terbukti** — `app_gui.html:2368–2397,2452–2456,2680–2795,3191–3226`, `web_server.py:633–696`. Pertahankan slot UI/folder `0/50/100`; pada Pemeriksaan `tipe_kegiatan=1`, `tipe_form=2`, tampilkan foto resmi `0/1/2` di slot terkait dan kirim `0/1/2` untuk unggah satuan/folder dan foto cloud, termasuk foto lama yang tersimpan di `50/100`. Pertahankan `funcloc` riil, jangan tebak kode aset untuk foto global tanpa `funcloc`. Cegah dua foto untuk slot/aset sama tertimpa diam-diam. Jika unduh foto cloud gagal, batalkan simpan dengan pesan. Verifikasi `node --check` blok `<script>` dan `python -m py_compile` untuk Python yang diubah, plus fixture payload/slot.
+3. **Verifikasi tanpa menulis ke KAI** — gunakan fixture dari Task 1 untuk draft/final Pemeriksaan, rejected dengan foto cloud, mode global/per aset, dan Perawatan. Cek payload dan pemetaan slot/`funcloc`; jalankan `git diff --check`. Verifikasi tampilan QC setelah perbaikan data WO lama hanya pada WO yang secara eksplisit diizinkan user. Tahap C lengkapi changelog/dashboard dan spesifikasi hanya jika kontrak berubah.
 
 ## Mitigasi Risiko
 
-- Pertahankan slot yang tidak masuk hasil scan, termasuk foto lokal/cloud yang sudah ada. Folder kosong/tidak valid tetap memberi pesan. Cek foto dengan salinan sementara; folder sumber tidak diubah.
-- Verifikasi hanya lokal; jangan simpan/finalisasi ke KAI, ubah kredensial, atau deploy. `daily_schedule.json` sudah berubah sebelum pekerjaan dan harus dipertahankan.
-- Tahap C: planner lengkapi entri `vault/Changelog_dan_Bugfix.md` dan `vault/Dashboard.md` setelah semua task lulus. Teruskan `temuan.md` ke user dan planner jika subagent membuatnya.
+- Default: GET read-only dengan sesi teknisi yang sudah ada. Jangan tulis token/kredensial, simpan/finalisasi, atau migrasi foto lama tanpa izin WO yang jelas.
+- Jangan ganti nama field, ubah progres historis, atau mengisi `funcloc: null` secara otomatis tanpa kontrak yang terbukti. Pertahankan perubahan lokal `daily_schedule.json`.
+- Catat dan sampaikan `temuan.md` ke planner dan user sebelum task terdampak diteruskan.

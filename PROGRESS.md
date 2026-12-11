@@ -1,9 +1,7 @@
-# PROGRESS.md — Foto per aset tidak terganti saat menerapkan folder
+# PROGRESS.md — Foto Pemeriksaan kosong di Approval QC
 
-Rencana: `PLAN.md`. Tahap A, B, dan C selesai. Tahap B dikerjakan subagent `ds/deepseek-v4.1-flash` (thinking `low`).
+Rencana: `PLAN.md`. Tahap B selesai (`ds/deepseek-v4.1-flash`, thinking `low`). Tahap C tercatat di vault. Verifikasi terbatas pada uji offline; belum ada kirim ulang atau cek Approval QC live.
 
-- [x] Task 1 — `app_gui.html`: preview terbaru, path aktif Aset 1, respons scan lama diabaikan. Verifikasi: ekstrak blok `<script>`, jalankan `node --check <file.js>` dan cek regresi runnable.
-- [x] Task 2 — `cli.py`: kenali foto bernama standar pada folder parsial. Verifikasi: `python -m py_compile cli.py` dan uji matcher dengan fixture sementara.
-- [x] Task 3 — `app_gui.html`, `cli.py`, `web_server.py`: verifikasi alur lokal dengan path ZP 13 MSG dan fixture. Verifikasi: cek regresi, `node --check <file.js>`, `python -m py_compile cli.py`, `git diff --check`, dan GET `/api/scan-photos` lokal tanpa simpan/submit ke KAI.
-
-Review Tahap B (2026-12-10): batch diberi `assetBatchVersion`; scan/batch menyimpan `activeHid` sehingga batch lama berhenti dan respons WO lama diabaikan walau `initAssetPhotos` tertunda. `cli.py` memakai early return trio standar; fallback posisi hanya memakai kandidat yang belum terpakai. Regresi JS, fixture CLI duplikat, `node --check`, `py_compile`, `git diff --check`, dan e2e loopback Task 3 lulus.
+- [x] Task 1 — `p3ste_client.py`, `vault/API_Specification.md`, `handover.md`: bandingkan detail GET teknisi untuk WO sejenis yang dikirim dari aplikasi resmi atau gunakan bukti yang tersedia; dokumentasikan kontrak tanpa akun QC atau POST.
+- [x] Task 2 — `app_gui.html`, `web_server.py`, `p3ste_client.py`: perbaikan sesuai kontrak. Verifikasi `node --check <file.js>`, `python -m py_compile <file.py>` untuk file Python berubah, serta fixture payload/slot. (`p3ste_client.py` tidak perlu diubah: progres diteruskan apa adanya; mapping di `app_gui.html`.)
+- [x] Task 3 — verifikasi fixture Pemeriksaan/Perawatan, draft/final/rejected, data lama, `git diff --check`. Uji QC live setelah update data hanya bila user mengizinkan WO target.
