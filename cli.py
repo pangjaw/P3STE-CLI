@@ -25,21 +25,18 @@ def match_photos_for_asset(funcloc, desc, folder_path):
     if not p.exists():
         return {"0%": None, "50%": None, "100%": None}
 
-    # 1. Cek langsung jika folder tersebut memiliki file 0.jpg, 50.jpg, 100.jpg secara langsung
-    f0 = p / "0.jpg"
-    if not f0.exists(): f0 = p / "0.jpeg"
-    if not f0.exists(): f0 = p / "0.png"
+    res = {"0%": None, "50%": None, "100%": None}
 
-    f50 = p / "50.jpg"
-    if not f50.exists(): f50 = p / "50.jpeg"
-    if not f50.exists(): f50 = p / "50.png"
+    # 1. Nama standar per slot menang, termasuk folder yang hanya sebagian.
+    for prog in (0, 50, 100):
+        for ext in (".jpg", ".jpeg", ".png"):
+            f = p / f"{prog}{ext}"
+            if f.exists():
+                res[f"{prog}%"] = f
+                break
 
-    f100 = p / "100.jpg"
-    if not f100.exists(): f100 = p / "100.jpeg"
-    if not f100.exists(): f100 = p / "100.png"
-
-    if f0.exists() and f50.exists() and f100.exists():
-        return {"0%": f0, "50%": f50, "100%": f100}
+    if all(res.values()):
+        return res
 
     # 2. Pencarian dinamis berdasarkan nama funcloc atau deskripsi aset
     all_files = list(p.glob("*.*"))
@@ -65,23 +62,29 @@ def match_photos_for_asset(funcloc, desc, folder_path):
                 break
 
     matched.sort(key=lambda x: x.name)
-    res = {"0%": None, "50%": None, "100%": None}
     
-    # Cek berdasarkan label eksplisit
+    # Cek berdasarkan label eksplisit. 100/50 dicek dulu karena '0%' substring keduanya.
     for f in matched:
         nl = f.stem.lower()
-        if "0%" in nl or "_0." in f.name.lower() or nl.endswith("_0") or nl == "0" or "awal" in nl or "sebelum" in nl:
-            res["0%"] = f
+        if "100%" in nl or "_100." in f.name.lower() or nl.endswith("_100") or nl == "100" or "akhir" in nl or "sesudah" in nl:
+            slot = "100%"
         elif "50%" in nl or "_50." in f.name.lower() or nl.endswith("_50") or nl == "50" or "proses" in nl:
-            res["50%"] = f
-        elif "100%" in nl or "_100." in f.name.lower() or nl.endswith("_100") or nl == "100" or "akhir" in nl or "sesudah" in nl:
-            res["100%"] = f
+            slot = "50%"
+        elif "0%" in nl or "_0." in f.name.lower() or nl.endswith("_0") or nl == "0" or "awal" in nl or "sebelum" in nl:
+            slot = "0%"
+        else:
+            continue
+        if res[slot] is None:
+            res[slot] = f
 
     # Jika tidak ada label teks 0%, 50%, 100% tapi ada 3 foto berurutan:
-    if len(matched) >= 3 and (not res["0%"] or not res["50%"] or not res["100%"]):
-        res["0%"] = matched[0]
-        res["50%"] = matched[1]
-        res["100%"] = matched[2]
+    # isi hanya slot kosong dengan kandidat yang belum terpakai; satu file tidak boleh dua slot.
+    if len(matched) >= 3:
+        used = {f for f in res.values() if f}
+        candidates = [f for f in matched[:3] if f not in used]
+        for slot, f in zip(("0%", "50%", "100%"), candidates):
+            if res[slot] is None:
+                res[slot] = f
 
     return res
 

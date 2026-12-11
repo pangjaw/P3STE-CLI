@@ -1,6 +1,6 @@
 # Dashboard P3-STE CLI
 
-Terakhir diperbarui: 2026-12-04. Indeks lengkap: `VAULT.md`.
+Terakhir diperbarui: 2026-12-10. Indeks lengkap: `VAULT.md`.
 
 ## Status
 
@@ -10,6 +10,7 @@ Terakhir diperbarui: 2026-12-04. Indeks lengkap: `VAULT.md`.
 - Form/Excel: `checklist_form.py`. Menu terminal: `cli.py`.
 - Entrypoint serverless: `api/index.py` (kelas `handler`, turunan `P3SteHandler`). Deploy hanya jika user minta.
 - Isu terbuka: tidak ada isu aktif. Selesai 2026-12-04: `activity` + tombol Submit, foto per-aset tidak lagi terkirim `funcloc: null`, mode foto tersimpan per WO, badge/banner + filter REJECTED. Detail di [[Changelog_dan_Bugfix]].
+- Selesai 2026-12-10: penerapan folder foto memperbarui preview dan data siap unggah untuk path sama atau berbeda. Folder parsial mempertahankan slot yang tidak ditemukan. Detail di [[Changelog_dan_Bugfix]].
 - Catatan data: WO 910695 masih menyimpan 3 foto `funcloc: null` di KAI; perbaikan datanya (kirim ulang dengan `funcloc: TRA11353`) menunggu izin user.
 
 ## Modul

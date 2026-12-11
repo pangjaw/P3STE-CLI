@@ -1,22 +1,9 @@
-# PROGRESS.md — Foto per-aset terkirim global (WO 3526 / HID 910695)
+# PROGRESS.md — Foto per aset tidak terganti saat menerapkan folder
 
-Rencana: `PLAN.md`. Tahap A selesai. Eksekusi setelah user konfirmasi.
+Rencana: `PLAN.md`. Tahap A, B, dan C selesai. Tahap B dikerjakan subagent `ds/deepseek-v4.1-flash` (thinking `low`).
 
-- [x] Task 1 — `app_gui.html:3129-3138`: hapus `isGlobalPhoto ||` dari kondisi funcloc null di `imagesPayload`. Verifikasi: `node --check` OK; uji logika payload (per-aset → `TRA11353`, global → `null`) OK.
-- [x] Task 2 — `app_gui.html:2283-2312,2351`: persist mode foto per WO ke `localStorage['p3ste_photo_mode_<hid>']`; pilihan user menang atas heuristik. Verifikasi: `node --check` OK.
-- [x] Task 3 — `app_gui.html:2271-2280`: hapus `hasNullFl ||` dan `serverImgs.length <= 3` dari `detectDefaultPhotoMode`. Verifikasi: `node --check` OK.
-- [ ] Task 4 — (opsional, butuh izin) kirim ulang 3 foto 910695 dengan `funcloc: TRA11353`. **Tidak dieksekusi** (menulis ke KAI).
-- [x] Task 5 — `vault/Changelog_dan_Bugfix.md` Tahap C + `vault/Dashboard.md`.
+- [x] Task 1 — `app_gui.html`: preview terbaru, path aktif Aset 1, respons scan lama diabaikan. Verifikasi: ekstrak blok `<script>`, jalankan `node --check <file.js>` dan cek regresi runnable.
+- [x] Task 2 — `cli.py`: kenali foto bernama standar pada folder parsial. Verifikasi: `python -m py_compile cli.py` dan uji matcher dengan fixture sementara.
+- [x] Task 3 — `app_gui.html`, `cli.py`, `web_server.py`: verifikasi alur lokal dengan path ZP 13 MSG dan fixture. Verifikasi: cek regresi, `node --check <file.js>`, `python -m py_compile cli.py`, `git diff --check`, dan GET `/api/scan-photos` lokal tanpa simpan/submit ke KAI.
 
-Item 2 — Status REJECTED tidak terlihat + filter (WO wait kaur/kares sengaja TETAP bisa diedit; lihat PLAN.md "Item 2"):
-
-- [x] Task 6 — `app_gui.html:1249-1258,1273-1275,1481-1500`: badge merah `REJECTED` (deteksi `is_rejected` / `status_checklist` reject) + banner "ditolak kaur, silakan perbaiki"; form tetap aktif. Verifikasi: `node --check` OK.
-- [x] Task 7 — `app_gui.html:84-89,1063,1292,1197` + `web_server.py:182-190,224-253`: pill filter REJECTED. KAI tidak punya kode status rejected (status 6/7 → 0 hasil); WO rejected berstatus `4` (process) dengan `is_rejected: true` → server memakai `status=4` + saring `is_rejected`. Verifikasi: 7 WO rejected dari 9 WO process.
-- [x] Task 8 — dokumentasi Item 2.
-
-Bukti kunci (2026-12-04):
-- WO 3526 = HID 910695, "PERAWATAN SERAT OPTIK 1 BULANAN", aset tunggal TRA11353, wait kaur.
-- KAI: 3 foto `image_kegiatan` semua `funcloc: null` (progress 0/50/100).
-- `'SERAT OPTIK'` ada di `globalKeywords` (`app_gui.html:2278`) → mode selalu dipaksa global utk judul ini.
-- Mode di-reset tiap `initAssetPhotos` (`:2336`), dipicu setelah simpan (`:3185`, `:3188`).
-- Pembanding sehat: HID 960191, 3 foto satu aset, semua funcloc terisi.
+Review Tahap B (2026-12-10): batch diberi `assetBatchVersion`; scan/batch menyimpan `activeHid` sehingga batch lama berhenti dan respons WO lama diabaikan walau `initAssetPhotos` tertunda. `cli.py` memakai early return trio standar; fallback posisi hanya memakai kandidat yang belum terpakai. Regresi JS, fixture CLI duplikat, `node --check`, `py_compile`, `git diff --check`, dan e2e loopback Task 3 lulus.

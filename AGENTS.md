@@ -66,23 +66,24 @@ Setiap laporan bug, permintaan update, atau fitur baru: jalankan 3 tahap berurut
 
 Vault proyek ini adalah folder `vault/` (bukan `03_vault_docs/`). Indeks: `VAULT.md`. Prinsip coding tetap di bagian 1–4 dan `GEMINI.md`.
 
-### Tahap A — Analisa & Rencana (jangan ubah kode)
+### Tahap A — Analisa, Rencana & Delegasi (agent planner; jangan ubah kode produksi)
 
 1. **Investigasi hemat konteks.** Maksimal 2–3 sub-agent. Baca file target hanya di rentang relevan (`grep` / `read` ±30 baris). Jangan muat utuh `app_gui.html`, `web_server.py`, atau `p3ste_client.py`. Dilarang skrip eksperimen berulang (`probe_v*.py`).
 2. **Tulis ulang `PLAN.md` di root** (tool write menimpa; jangan `del` lewat shell). Isi lama diganti rencana baru. Riwayat ada di `vault/Changelog_dan_Bugfix.md`. Maksimal ~150–200 baris. Wajib: **Goal**, **Akar Masalah & Bukti** (file + baris), **Task berurutan** (file, rentang baris, cara verifikasi), **Mitigasi Risiko**.
 3. **Tulis ulang `PROGRESS.md`.** Checkbox `- [ ] Task N` plus path file dan perintah verifikasi.
 4. **Catat analisa** di paling atas `vault/Changelog_dan_Bugfix.md`: tanggal, gejala, ringkasan akar masalah. Belum tulis solusi.
 5. Parameter ambigu: pilih default paling aman yang sudah dipakai kode. Jangan berhenti menunggu, kecuali risikonya beda besar (data hilang, kredensial, submit ke API KAI). Sebut pilihan itu di `PLAN.md`.
-6. **Berhenti.** Minta konfirmasi user sebelum eksekusi.
+6. Setelah analisa dan rencana siap, ringkas temuan ke user. **Tanyakan model dan varian thinking** untuk subagent Tahap B sebelum mendelegasikan; jika user sudah menyebutkannya, minta konfirmasi pilihan itu bersama izin eksekusi. Jangan jalankan Tahap B sebelum user mengonfirmasi.
+7. Setelah dikonfirmasi, agent planner mendelegasikan task Tahap B berurutan ke subagent. Kirim hanya task aktif, file/rentang relevan, kriteria lulus, dan batas operasi. Agent planner tidak mengerjakan patch Tahap B.
 
-### Tahap B — Eksekusi (hanya setelah user menyuruh lanjut)
+### Tahap B — Eksekusi (khusus subagent, setelah user menyuruh lanjut)
 
-1. Baca `PROGRESS.md` dan hanya task aktif di `PLAN.md`.
+1. Subagent membaca `PROGRESS.md` dan hanya task aktif di `PLAN.md`. Jaga konteks tiap sesi subagent **di bawah 100k token**: batasi bacaan dan output ke bukti yang relevan; lanjut di sesi subagent baru dengan ringkasan singkat sebelum mendekati batas.
 2. Maksimal **2–3 task per giliran**, berurutan:
    - Baca teks aktual sebelum patch.
    - Verifikasi: `python -m py_compile <file.py>` untuk Python. Untuk `app_gui.html`, extract blok `<script>` lalu `node --check` (satu script; error parse mematikan seluruh UI, termasuk muat akun).
    - Ubah `- [ ]` menjadi `- [x]` di `PROGRESS.md` tiap task lulus.
-3. **Berhenti.** Lapor ringkasan, `git diff --stat`, sisa task, dan peringatan jika konteks sesi sudah penuh (sarankan sesi baru).
+3. **Berhenti.** Lapor ke agent planner: ringkasan, `git diff --stat`, sisa task, dan risiko konteks. Jika ada `temuan.md`, sertakan path dan ringkasan isinya; agent planner menyampaikannya ke user sebelum meneruskan task yang terdampak. Jika temuan mengubah rencana, agent planner memperbarui `PLAN.md` sebelum delegasi berikutnya.
 
 ### Tahap C — Tutup (semua task `[x]`)
 

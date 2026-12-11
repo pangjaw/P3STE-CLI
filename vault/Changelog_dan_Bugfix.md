@@ -2,6 +2,21 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
+## 2026-12-10 — foto folder tidak terganti pada slot per aset (SELESAI)
+
+Gejala/akar masalah:
+- WO HID `971512`, aset `AXL11574` (ZP 13 MSG): tiga foto lokal **Siap Unggah** tampak tidak berubah setelah folder diterapkan kembali. Scan lokal pada folder target menemukan `0.jpg`, `50.jpg`, `100.jpg`.
+- Path sama: `app_gui.html:2759–2772` memperbarui `b64`, tetapi kisi dan viewer memakai URL yang sama. `web_server.py:385,435` mengizinkan cache foto 3.600 detik. Uji lokal pada salinan membuktikan `b64` berubah saat URL tetap sama.
+- Path berbeda: tombol salin/samakan mendahulukan `assetFolderPaths` lama (`app_gui.html:2786,2801`), terulang dengan stub input. Folder berbeda yang lengkap sendiri menghasilkan URL dan `b64` baru. Folder berbeda yang parsial, berisi hanya `0.jpg`, tidak terdeteksi karena `cli.py:28–55` mensyaratkan trio nama standar sebelum mengembalikan hasil langsung.
+
+Solusi:
+- `app_gui.html`: scan melewati cache, URL preview diberi versi baru, dan tombol salin/samakan memakai input aktif Aset 1. Respons scan atau batch usang diabaikan saat ada penerapan baru atau WO berganti.
+- `cli.py`: folder parsial mengisi slot yang ditemukan. Pencocokan memprioritaskan nama standar, kemudian label, lalu posisi tanpa memakai berkas yang sama dua kali.
+
+Verifikasi:
+- `node --check` pada blok `<script>`, `node test_photo_folder.js`, `python -m py_compile cli.py`, fixture matcher, dan `git diff --check` lulus.
+- GET `/api/scan-photos` lokal pada salinan folder ZP 13 MSG mengembalikan tiga slot `AXL11574`. Uji path sama, path berbeda, folder parsial dan kosong lulus; payload lokal berisi foto terbaru. Tidak ada simpan/finalisasi ke KAI.
+
 ## 2026-12-04 — foto per-aset terkirim global & status REJECTED tidak terlihat (SELESAI)
 
 Gejala/akar masalah:

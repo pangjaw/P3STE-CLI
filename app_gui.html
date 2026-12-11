@@ -2283,6 +2283,10 @@
     // ==========================================
     let assetPhotosState = {}; // key: `${funcloc}_${progress}` => { funcloc, progress, source: 'server'|'local', url, b64, filename, size }
     let assetFolderPaths = {}; // key: funcloc => folder path string
+    let assetPhotosEpoch = 0; // naik saat state foto WO diinisialisasi ulang
+    let assetScanSeq = {}; // key: funcloc => urutan scan terbaru
+    let assetBatchVersion = 0; // naik saat batch Samakan Folder baru dimulai
+    let photoPreviewVersion = 0;
     let scannedFolderPhotos = [];
     let targetUploadSlot = null; // { funcloc, progress }
     let photoUploadMode = 'auto'; // 'global' (1 baris mewakili seluruh WO) | 'per_asset' (1 baris per funcloc)
@@ -2362,6 +2366,8 @@
     }
 
     function initAssetPhotos() {
+      assetPhotosEpoch += 1;
+      assetScanSeq = {};
       assetPhotosState = {};
       const assetList = getActiveAssetList();
       const serverImgs = activeDetail.image_kegiatan || [];
@@ -2732,6 +2738,12 @@
     // ==========================================
     // PER-ASSET FOLDER ENGINE
     // ==========================================
+    function nextPhotoPreviewUrl(url) {
+      if (!url) return url;
+      photoPreviewVersion += 1;
+      return `${url}${url.includes('?') ? '&' : '?'}_t=${Date.now()}_${photoPreviewVersion}`;
+    }
+
     async function applyFolderToAsset(funcloc) {
       const input = document.getElementById(`folder-input-${funcloc}`);
       const folder = (input ? input.value : (assetFolderPaths[funcloc] || '')).trim();
@@ -2741,14 +2753,21 @@
       }
       assetFolderPaths[funcloc] = folder;
 
+      const scanSeq = (assetScanSeq[funcloc] || 0) + 1;
+      assetScanSeq[funcloc] = scanSeq;
+      const scanEpoch = assetPhotosEpoch;
+      const scanHid = activeHid;
+      const isLatestScan = () => scanEpoch === assetPhotosEpoch && scanHid === activeHid && assetScanSeq[funcloc] === scanSeq;
+
       try {
         const assetList = getActiveAssetList();
         const assetObj = assetList.find(a => a.id === funcloc);
         const desc = assetObj ? assetObj.desc : '';
 
         log(`Memindai folder untuk [${funcloc}]: ${folder} ...`);
-        const res = await fetch(`/api/scan-photos?folder=${encodeURIComponent(folder)}&funcloc=${encodeURIComponent(funcloc)}&desc=${encodeURIComponent(desc)}`);
+        const res = await fetch(`/api/scan-photos?folder=${encodeURIComponent(folder)}&funcloc=${encodeURIComponent(funcloc)}&desc=${encodeURIComponent(desc)}`, { cache: 'no-store' });
         const data = await res.json();
+        if (!isLatestScan()) return;
 
         if (data.status === 200) {
           const foundPhotos = (data.photos || []).filter(p => p.found && p.b64);
@@ -2762,7 +2781,7 @@
               funcloc: funcloc,
               progress: p.progress,
               source: 'local',
-              url: p.url,
+              url: nextPhotoPreviewUrl(p.url),
               b64: p.b64,
               filename: p.filename,
               size: p.size
@@ -2775,6 +2794,7 @@
           log(`[!] Scan folder gagal untuk [${funcloc}]: ${data.message}`);
         }
       } catch (err) {
+        if (!isLatestScan()) return;
         alert(`Error membaca folder: ${err.message}`);
       }
     }
@@ -2783,7 +2803,8 @@
       const assetList = getActiveAssetList();
       if (assetList.length === 0) return;
       const firstFl = assetList[0].id;
-      const firstFolder = assetFolderPaths[firstFl] || (document.getElementById(`folder-input-${firstFl}`)?.value || '').trim();
+      const firstInput = document.getElementById(`folder-input-${firstFl}`);
+      const firstFolder = (firstInput ? firstInput.value : (assetFolderPaths[firstFl] || '')).trim();
       if (!firstFolder) {
         alert('Folder pada Aset 1 masih kosong. Masukkan path folder pada Aset 1 terlebih dahulu.');
         return;
@@ -2798,12 +2819,19 @@
       const assetList = getActiveAssetList();
       if (assetList.length === 0) return;
       const firstFl = assetList[0].id;
-      const firstFolder = assetFolderPaths[firstFl] || (document.getElementById(`folder-input-${firstFl}`)?.value || '').trim();
+      const firstInput = document.getElementById(`folder-input-${firstFl}`);
+      const firstFolder = (firstInput ? firstInput.value : (assetFolderPaths[firstFl] || '')).trim();
       if (!firstFolder) {
         alert('Folder pada Aset 1 masih kosong. Masukkan path folder pada Aset 1 terlebih dahulu.');
         return;
       }
+      const batchVersion = ++assetBatchVersion;
+      const batchHid = activeHid;
+      const batchEpoch = assetPhotosEpoch;
+      const batchSeq = { ...assetScanSeq };
       for (const asset of assetList) {
+        if (batchVersion !== assetBatchVersion || batchHid !== activeHid || assetPhotosEpoch !== batchEpoch) break;
+        if ((assetScanSeq[asset.id] || 0) !== (batchSeq[asset.id] || 0)) continue;
         assetFolderPaths[asset.id] = firstFolder;
         const input = document.getElementById(`folder-input-${asset.id}`);
         if (input) input.value = firstFolder;
