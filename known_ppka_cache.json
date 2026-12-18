@@ -64,5 +64,11 @@
     "name": "TRI ANDANG SURYONO",
     "position": "S Kepala Stasiun Kelas 3",
     "work_location": "Stasiun"
+  },
+  "64789": {
+    "nipp": "64789",
+    "name": "AHYAT ABDUL MALIK",
+    "position": "Pengatur Perjalanan Kereta Api UPT Stasiun Besar A Bogor",
+    "work_location": "Stasiun"
   }
 }

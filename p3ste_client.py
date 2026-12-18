@@ -469,94 +469,114 @@ class P3SteClient:
         resp = self.request_with_retry("GET", url, timeout=15)
         return resp.json()
 
-    def find_employee(self, nipp, hid=None):
+    def verify_ppka_organik(self, hid, nipp):
         """
-        Mencari data pegawai / PPKA KAI berdasarkan NIPP (5 digit) melalui:
-        1. Cache terverifikasi server (known_ppka_cache.json, mencakup unit Operasi/PPKA)
-        2. Endpoint direktori personil KAI (/pkptb/users/all, /users/all, /pkptb/users, /users)
-        3. Validasi langsung ke master database server KAI via WO checklist probe (jika hid tersedia)
+        Verifikasi PPKA Organik ke POST /otp/verify memakai sesi login normal.
+        Tidak memanggil save/done checklist dan tidak mengirim PNC.
+        Hasil: dict dengan result success/rejected/auth_expired/malformed/transport/invalid_request.
         """
-        target_nipp = str(nipp).strip()
-        if not target_nipp:
+        def normalize_nipp(value):
+            if isinstance(value, bool):
+                return None
+            if isinstance(value, int):
+                return str(value) if value >= 0 else None
+            if isinstance(value, str):
+                s = value.strip()
+                if s and s.isascii() and s.isdigit():
+                    return s
             return None
 
-        # 1. Cek cache terverifikasi lokal / master PPKA
-        cache = load_known_ppka()
-        if target_nipp in cache:
-            item = cache[target_nipp]
+        target_nipp = normalize_nipp(nipp)
+        if target_nipp is None:
+            return {"result": "invalid_request", "ok": False, "message": "NIPP wajib berupa angka."}
+
+        if isinstance(hid, bool):
+            hid_val = None
+        elif isinstance(hid, int):
+            hid_val = hid if hid > 0 else None
+        elif isinstance(hid, str):
+            s = hid.strip()
+            if s and s.isascii() and s.isdigit():
+                hid_val = int(s)
+                if hid_val <= 0:
+                    hid_val = None
+            else:
+                hid_val = None
+        else:
+            hid_val = None
+        if hid_val is None:
+            return {"result": "invalid_request", "ok": False, "message": "HID checklist wajib berupa bilangan positif."}
+
+        payload = {
+            "checklist_header": {"id": hid_val},
+            "officer": {"type": "organic", "nipp": target_nipp}
+        }
+        try:
+            resp = self.request_with_retry("POST", f"{BASE_URL}/otp/verify", json=payload, timeout=15)
+        except requests.exceptions.RequestException:
+            return {"result": "transport", "ok": False, "message": "Gagal menghubungi server KAI saat verifikasi PPKA."}
+
+        if resp.status_code == 401:
+            return {"result": "auth_expired", "ok": False, "message": "Sesi login KAI berakhir. Silakan login ulang."}
+        if resp.status_code >= 500:
+            return {"result": "transport", "ok": False, "message": f"Server KAI mengalami gangguan saat verifikasi PPKA (HTTP {resp.status_code})."}
+
+        malformed_msg = "Respons verifikasi PPKA dari server KAI tidak valid."
+        try:
+            body = resp.json()
+        except ValueError:
+            return {"result": "malformed", "ok": False, "message": malformed_msg}
+        if not isinstance(body, dict):
+            return {"result": "malformed", "ok": False, "message": malformed_msg}
+
+        upstream_status = body.get("status")
+        if isinstance(upstream_status, bool) or not isinstance(upstream_status, int):
+            return {"result": "malformed", "ok": False, "message": malformed_msg}
+        if upstream_status == 401:
+            return {"result": "auth_expired", "ok": False, "message": "Sesi login KAI berakhir. Silakan login ulang."}
+        if upstream_status != 200:
+            message = body.get("message")
+            if not isinstance(message, str) or not message.strip():
+                message = "Permintaan verifikasi PPKA ditolak server KAI."
+            return {"result": "rejected", "ok": False, "message": message}
+        if resp.status_code != 200:
+            return {"result": "malformed", "ok": False, "message": malformed_msg}
+
+        content = body.get("content")
+        if not isinstance(content, dict):
+            return {"result": "malformed", "ok": False, "message": malformed_msg}
+        c_nipp = normalize_nipp(content.get("nipp"))
+        nama_raw = content.get("nama")
+        jabatan_raw = content.get("jabatan")
+        email_raw = content.get("email")
+        if (
+            c_nipp is None or c_nipp != target_nipp
+            or not isinstance(nama_raw, str) or not nama_raw.strip()
+            or not isinstance(jabatan_raw, str) or not jabatan_raw.strip()
+            or (email_raw is not None and not isinstance(email_raw, str))
+        ):
             return {
-                "nipp": target_nipp,
-                "name": item.get("name"),
-                "position": item.get("position", "Pengatur Perjalanan Kereta Api"),
-                "work_location": item.get("work_location", "Stasiun")
+                "result": "malformed",
+                "ok": False,
+                "message": "Profil PPKA pada respons server KAI tidak valid atau tidak cocok dengan NIPP."
             }
-
-        # 2. Cek direktori personil KAI
-        for ep in ["pkptb/users/all", "users/all", "pkptb/users", "users"]:
-            try:
-                r = self.request_with_retry("GET", f"{BASE_URL}/{ep}", params={"search": target_nipp}, timeout=10)
-                if r.status_code == 200:
-                    data = r.json().get("content", {}).get("data", [])
-                    match = next((u for u in data if str(u.get("nipp")) == target_nipp), None)
-                    if match:
-                        res = {
-                            "nipp": str(match.get("nipp")),
-                            "name": match.get("nama") or match.get("name"),
-                            "position": match.get("jabatan") or match.get("posisi") or "PPKA Organik",
-                            "work_location": match.get("work_location") or match.get("area") or ""
-                        }
-                        cache[target_nipp] = res
-                        save_known_ppka(cache)
-                        return res
-            except Exception:
-                pass
-
-        # 3. Verifikasi langsung ke master database KAI via WO checklist probe (jika hid tersedia)
-        #    Probe harus NON-DESTRUKTIF: bawa kembali evaluasi/jam/pnc agar tidak menimpa data.
-        if hid:
-            try:
-                det = self.get_checklist_detail(hid)
-                det_content = det.get("content", {}) or {}
-                existing_eval = None
-                for key in ("result", "change_component", "identification_problem", "plan_problem"):
-                    if det_content.get(key) is not None:
-                        if existing_eval is None:
-                            existing_eval = {}
-                        existing_eval[key] = det_content[key]
-                oc = det_content.get("order_confirmation")
-                pnc = det_content.get("pnc")
-                if not existing_eval:
-                    # Tanpa evaluasi yang sudah tersimpan, jangan kirim save parsial.
-                    return None
-                test_ppka = {
-                    "type": "organic",
-                    "nipp": target_nipp
-                }
-                save_res = self.save_checklist(
-                    checklist_header_id=hid,
-                    checklist_items=[],
-                    ppka=test_ppka,
-                    evaluation=existing_eval,
-                    order_confirmation=oc,
-                    pnc=pnc
-                )
-                if save_res.get("status") == 200:
-                    det = self.get_checklist_detail(hid)
-                    saved_ppka = det.get("content", {}).get("ppka")
-                    if saved_ppka and isinstance(saved_ppka, dict) and str(saved_ppka.get("nipp", "")).strip() == target_nipp:
-                        res = {
-                            "nipp": target_nipp,
-                            "name": saved_ppka.get("name") or f"PPKA {target_nipp}",
-                            "position": saved_ppka.get("position") or "Pengatur Perjalanan Kereta Api",
-                            "work_location": "Stasiun"
-                        }
-                        cache[target_nipp] = res
-                        save_known_ppka(cache)
-                        return res
-            except Exception:
-                pass
-
-        return None
+        nama = nama_raw.strip()
+        jabatan = jabatan_raw.strip()
+        email = email_raw.strip() if isinstance(email_raw, str) else ""
+        message = body.get("message")
+        if not isinstance(message, str) or not message.strip():
+            message = "PPKA Organik terverifikasi."
+        return {
+            "result": "success",
+            "ok": True,
+            "message": message,
+            "data": {
+                "nipp": c_nipp,
+                "nama": nama,
+                "jabatan": jabatan,
+                "email": email
+            }
+        }
 
     def save_checklist(self, checklist_header_id, checklist_items, start_time=None, 
                        longitude="106.8", latitude="-6.2", evaluation=None,

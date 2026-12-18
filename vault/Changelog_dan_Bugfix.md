@@ -2,6 +2,23 @@
 
 Log agen. Entri terbaru di atas. Tahap A = gejala + akar masalah. Tahap C = solusi + verifikasi pada entri yang sama.
 
+## 2026-12-16 — NIPP PPKA 64789 gagal terdeteksi (PATCH WEB, UJI OFFLINE LULUS)
+
+Gejala/akar masalah:
+- User mengonfirmasi `64789` adalah petugas PPKA, bukan petugas perawatan. Pada WO `976965` (`NEW`), Konfirmasi PPKA Organik menampilkan “belum terdaftar otomatis di server KAI”. Cache lokal tidak memuat NIPP tersebut.
+- GET direktori dengan sesi teknisi `72347`: `/pkptb/users/all`, `/users/all`, `/pkptb/users`, dan `/users` memberi HTTP 200, `content.total=0`, `content.data=[]` untuk `64789`. NIPP pembanding `64465` cocok di dua endpoint `/all`. Hasil ini membuktikan pencarian kosong pada direktori yang dapat diakses sesi tersebut; status NIPP di master KAI belum diketahui.
+- GET detail WO menunjukkan empat field evaluasi `null`. `p3ste_client.py:514–530` melewati fallback simpan saat evaluasi kosong. `web_server.py:474–489` lalu menghasilkan 404 lokal, dan `app_gui.html:3165–3189` memakai pesan yang tidak membedakan hasil kosong dari error. Pada WO yang sudah punya evaluasi, tombol Konfirmasi bisa memicu POST simpan (`p3ste_client.py:535–542,665–666`).
+- User melaporkan `64789` terdeteksi di mobile. Analisa statis `p3ste.apk` (`com.kai.itcsms`, versi `1.5.0`/82, `https://api.kai.id/p3ste`) mengaitkan tombol Konfirmasi dengan `POST /otp/verify`, `checklist_header.id`, dan `officer` (termasuk NIPP untuk organik). Mobile membaca `status` dan profil petugas dari `content`, sedangkan web mencari hasil dalam `content.data[]` direktori. Hasil kosong dari direktori web tidak membuktikan NIPP tidak terdaftar.
+- Foto mobile menunjukkan `64789` pada panel PPKA / Petugas Stasiun, dengan nama, jabatan, dan indikator “OTP Valid”. Tombol Konfirmasi terpisah dari Simpan dan Selanjutnya. Foto tidak menampilkan ID WO atau respons HTTP.
+- User meluruskan bahwa petugas perawatan dipilih sebelum Lembar Perawatan dan data PNC tidak dikirim saat Konfirmasi PPKA. Key `pnc` di serializer APK tidak menjadi bukti payload aktual tanpa capture. Cakupan dibatasi ke bug Konfirmasi PPKA Organik; web dapat menampilkan tanda centang dari draft lokal tanpa verifikasi OTP.
+- APK masih memakai rute HTTP WO `/checklist`, `/checklist/content`, `/checklist/detail/{hid}`, `/checklist/save`, dan `/checklist/done`. Daftar mobile menambahkan filter `tipe`; dua jalur `daftar-*` adalah navigasi layar. Alamat AOT dan kontrak query tercatat di `PLAN.md`. GET lanjutan mendapat HTTP 401; belum ada bukti live untuk respons atau efek samping `/otp/verify`. Tidak ada login otomatis atau POST pada investigasi ini.
+
+Solusi (2026-12-17):
+- `app_gui.html`, `web_server.py`, `p3ste_client.py`: tombol **Konfirmasi** mengirim HID dan NIPP melalui `POST /api/ppka/confirm` ke `POST /otp/verify`, tanpa PNC atau fallback simpan WO.
+- Panel mengisi nama dan jabatan dari profil yang cocok dan hanya menampilkan **OTP Valid** selama hasil masih sesuai konteks. Data draft atau detail WO hanya mengisi field. Penolakan, sesi kedaluwarsa, dan gangguan API mendapat pesan terpisah.
+- Kontrak endpoint dan alur dicatat di [[API_Specification]] dan [[Architecture]]. Pasangan HID `976965` / NIPP `64789` diuji dengan stub; kontrak dan hasil live KAI belum dikonfirmasi.
+- Verifikasi lulus: `python -m py_compile p3ste_client.py web_server.py`, `node --check` untuk blok `<script>`, `node test_ppka_confirm.js`, `node test_photo_folder.js`, `node test_photo_contract.js`, `python test_flatten_funcloc.py`, dan `git diff --check`. Stub backend mencakup penolakan, sesi kedaluwarsa, profil tidak valid, serta payload tanpa PNC. Uji panel mencakup pergantian NIPP/WO/tipe, draft, dan respons tertunda.
+
 ## 2026-12-11 — foto WO Pemeriksaan terlihat di web, kosong di Approval QC (PATCH WEB, UJI OFFLINE LULUS)
 
 Gejala/akar masalah:

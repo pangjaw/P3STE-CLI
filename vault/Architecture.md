@@ -31,7 +31,7 @@ graph TD
   - **Account Switching & Management**: Manajemen akun multi-teknisi dengan verifikasi kredensial langsung ke server KAI sebelum disimpan.
   - **Authorized Photo Proxying**: Membuka foto cloud KAI (`/api/proxy-image`) dengan *auto-recovery token* dan header anti-cache (`no-cache, no-store`).
   - **Payload Normalizer**: Mengonversi gambar URL cloud menjadi Base64 saat simpan dan memastikan integritas data *officer*.
-  - **Employee Verification**: Endpoint `/api/ppka/confirm` untuk validasi NIPP PPKA lintas database stasiun.
+  - **Verifikasi PPKA Organik**: `POST /api/ppka/confirm` meneruskan HID dan NIPP ke `POST /otp/verify` tanpa menyimpan WO.
 
 ### 2.2 Core API Client (`p3ste_client.py`)
 - Mengenkapsulasi protokol komunikasi REST HTTP ke `https://api.kai.id/p3ste`.
@@ -44,6 +44,7 @@ graph TD
   - Metadata Detail WO: `/checklist/detail/{id}`
   - Simpan Draft & Update: `/checklist/save`
   - Finalisasi Selesai: `/checklist/done`
+  - Verifikasi PPKA Organik: `/otp/verify`
   - Pencarian Personil & PPKA: `/pkptb/users/all`, `/pkptb/users`, `/users`
 
 ### 2.3 Desktop Web GUI (`app_gui.html`)
@@ -58,7 +59,7 @@ graph TD
     - Input folder otomatis per aset atau disamakan ke seluruh aset.
     - **Client-Side Canvas Compression**: Otomatis mengecilkan foto kamera smartphone 5MB+ menjadi ~150KB JPEG (1280px) secara instan.
   - **Pengesahan PPKA**:
-    - Pilihan **PPKA Organik** dengan tombol **Konfirmasi NIPP** (menampilkan nama dan jabatan pegawai KAI).
+    - **PPKA Organik**: tombol **Konfirmasi** mengisi nama dan jabatan dari hasil verifikasi untuk NIPP dan WO aktif. Draft tidak memulihkan indikator **OTP Valid**.
     - Pilihan **PPKA Non-Organik** (nama bebas, email otomatis `-`).
   - **Evaluasi / Kegiatan Form**: Lengkap dengan 4 field (Hasil Penilaian, Penggantian Komponen, Identifikasi Masalah, Rencana Tindak Lanjut).
 

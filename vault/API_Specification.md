@@ -232,3 +232,19 @@ Mencari data pegawai stasiun / PPKA aktif berdasarkan NIPP.
     ]
   }
   ```
+
+---
+
+## 8. Verifikasi PPKA Organik (`/otp/verify`)
+
+- **API lokal**: `POST /api/ppka/confirm` dengan body JSON `{"hid":"976965","nipp":"64789"}`.
+- **API KAI**: `POST https://api.kai.id/p3ste/otp/verify` dengan sesi teknisi dan body JSON:
+  ```json
+  {
+    "checklist_header": {"id": 976965},
+    "officer": {"type": "organic", "nipp": "64789"}
+  }
+  ```
+- **Sukses**: HTTP 200 dan JSON `status: 200`, dengan `content.nipp` cocok serta `content.nama` dan `content.jabatan` terisi. `content.email` opsional. API lokal mengembalikan `ok: true`, `result: "success"`, dan profil dalam `data`.
+- **Gagal**: API lokal mengembalikan pesan dan status 400 (input), 401 (sesi), 422 (ditolak KAI), 502 (format respons), atau 503 (koneksi/gangguan KAI).
+- Jalur dan field berasal dari analisa APK; payload web diuji dengan stub, belum diuji live untuk pasangan HID/NIPP ini.

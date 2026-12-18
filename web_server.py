@@ -464,30 +464,6 @@ class P3SteHandler(BaseHTTPRequestHandler):
                 self.send_response(502)
                 self.end_headers()
 
-        # 8b. API Confirm PPKA NIPP
-        elif path == '/api/ppka/confirm':
-            nipp = qs.get('nipp', [''])[0].strip()
-            hid = qs.get('hid', [None])[0]
-            if not nipp:
-                self.send_json({'status': 400, 'message': 'NIPP wajib diisi'}, status=400)
-                return
-            try:
-                emp = client.find_employee(nipp, hid=hid)
-                if emp:
-                    self.send_json({
-                        'status': 200,
-                        'found': True,
-                        'data': emp
-                    })
-                else:
-                    self.send_json({
-                        'status': 404,
-                        'found': False,
-                        'message': f'Pegawai/PPKA dengan NIPP {nipp} tidak ditemukan di database KAI.'
-                    }, status=404)
-            except Exception as e:
-                self.send_json({'status': 500, 'message': str(e)}, status=500)
-
         # 9. Serve HTML App
         elif path == '/' or path == '/index.html' or path == '/app_gui.html':
             html_file = Path(__file__).resolve().parent / "app_gui.html"
@@ -608,6 +584,40 @@ class P3SteHandler(BaseHTTPRequestHandler):
             
                 save_accounts(accs)
                 self.send_json({"status": 200, "message": f"Akun NIPP {del_nipp} berhasil dihapus."})
+
+            # 1c. API Verify PPKA Organik (POST /otp/verify via sesi normal)
+            elif path == '/api/ppka/confirm':
+                if not isinstance(data, dict):
+                    self.send_json({'status': 400, 'ok': False, 'result': 'invalid_request', 'found': False, 'message': 'Body JSON harus berupa object.'}, status=400)
+                    return
+                outcome = client.verify_ppka_organik(data.get('hid'), data.get('nipp'))
+                result = outcome.get('result')
+                if result == 'success':
+                    self.send_json({
+                        'status': 200,
+                        'ok': True,
+                        'result': 'success',
+                        'found': True,
+                        'message': outcome.get('message'),
+                        'data': outcome.get('data')
+                    })
+                else:
+                    status_map = {
+                        'invalid_request': 400,
+                        'rejected': 422,
+                        'auth_expired': 401,
+                        'malformed': 502,
+                        'transport': 503
+                    }
+                    http_status = status_map.get(result, 502)
+                    self.send_json({
+                        'status': http_status,
+                        'ok': False,
+                        'result': result,
+                        'found': False,
+                        'message': outcome.get('message')
+                    }, status=http_status)
+                return
 
             # 2. API Save Checklist
             elif path == '/api/save-checklist':

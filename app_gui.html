@@ -372,11 +372,11 @@
               <!-- Pilihan Tipe PPKA: Organik vs Non-Organik -->
               <div class="flex items-center gap-4 py-1.5 px-2 bg-slate-950/80 border border-slate-800 rounded-lg text-xs">
                 <label class="flex items-center gap-1.5 cursor-pointer text-slate-200">
-                  <input type="radio" name="ppka-type" value="organic" checked onchange="togglePPKAType('organic'); persistCurrentKegiatanAndPPKA();" class="text-orange-500 focus:ring-0">
+                  <input type="radio" name="ppka-type" value="organic" checked onchange="onPPKATypeChange('organic')" class="text-orange-500 focus:ring-0">
                   <span class="font-semibold text-[11px]">PPKA Organik</span>
                 </label>
                 <label class="flex items-center gap-1.5 cursor-pointer text-slate-200">
-                  <input type="radio" name="ppka-type" value="non organic" onchange="togglePPKAType('non organic'); persistCurrentKegiatanAndPPKA();" class="text-orange-500 focus:ring-0">
+                  <input type="radio" name="ppka-type" value="non organic" onchange="onPPKATypeChange('non organic')" class="text-orange-500 focus:ring-0">
                   <span class="font-semibold text-[11px]">Non-Organik</span>
                 </label>
               </div>
@@ -390,16 +390,16 @@
                     <span>🔍</span> Konfirmasi
                   </button>
                 </div>
-                <div id="ppka-name-display" class="min-h-[16px] text-[11px] leading-tight"></div>
+                <div id="ppka-name-display" role="status" aria-live="polite" class="min-h-[16px] text-[11px] leading-tight"></div>
 
                 <!-- Input Nama & Jabatan (Bisa terisi otomatis dari server atau diketik langsung jika PPKA Operasi) -->
                 <div>
                   <label class="text-slate-400 block text-[11px]">Nama Pegawai PPKA:</label>
-                  <input type="text" id="ppka-organic-name" placeholder="Nama Petugas PPKA..." oninput="persistCurrentKegiatanAndPPKA()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                  <input type="text" id="ppka-organic-name" placeholder="Nama Petugas PPKA..." oninput="onPPKAProfileInput()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
                 </div>
                 <div>
                   <label class="text-slate-400 block text-[11px]">Jabatan / Dinas:</label>
-                  <input type="text" id="ppka-organic-position" value="PPKA Stasiun" placeholder="PPKA Stasiun..." oninput="persistCurrentKegiatanAndPPKA()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
+                  <input type="text" id="ppka-organic-position" value="PPKA Stasiun" placeholder="PPKA Stasiun..." oninput="onPPKAProfileInput()" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-white text-xs mt-0.5">
                 </div>
               </div>
 
@@ -1470,6 +1470,8 @@
       activeMChecklistId = mChecklistId || null;
       activeTypeId = typeId || null;
       activeDetail = {};
+      // WO berganti: jangan tinggalkan isi panel PPKA dari WO lama selama detail dimuat
+      resetPPKAPanelForContext();
       updateSubmitButtonLabel();
 
       // Sinkronkan input tanggal pekerjaan dengan tanggal WO
@@ -1520,46 +1522,7 @@
           ppkaData = JSON.parse(localStorage.getItem('p3ste_ppka_' + hid));
         } catch(e) {}
       }
-
-      if (ppkaData) {
-        const isNonOrg = (ppkaData.type === 'non organic' || ppkaData.type === 'non_organic');
-        const typeRadio = document.querySelector(`input[name="ppka-type"][value="${isNonOrg ? 'non organic' : 'organic'}"]`);
-        if (typeRadio) typeRadio.checked = true;
-        togglePPKAType(isNonOrg ? 'non organic' : 'organic');
-
-        if (isNonOrg) {
-          if (document.getElementById('ppka-nonorg-name')) document.getElementById('ppka-nonorg-name').value = ppkaData.name || '';
-          if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = ppkaData.email || '-';
-        } else {
-          const nippVal = ppkaData.nipp || '';
-          if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = nippVal;
-          if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = ppkaData.name || '';
-          if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = ppkaData.position || 'PPKA Stasiun';
-          const nameEl = document.getElementById('ppka-name-display');
-          if (nameEl) {
-            const name = ppkaData.name || '';
-            const role = ppkaData.position || 'PPKA Stasiun';
-            if (name) {
-              nameEl.innerHTML = `<span class="text-emerald-400 font-bold">✓ ${name}</span> <span class="text-slate-400 text-[10px] block">${role}</span>`;
-              confirmedPPKAData = { nipp: nippVal, name: name, position: role };
-            } else if (nippVal) {
-              nameEl.innerHTML = `<span class="text-emerald-400 font-semibold">✓ PPKA NIPP: ${nippVal}</span>`;
-            } else {
-              nameEl.innerHTML = '';
-            }
-          }
-        }
-      } else {
-        const defaultRadio = document.querySelector('input[name="ppka-type"][value="organic"]');
-        if (defaultRadio) defaultRadio.checked = true;
-        togglePPKAType('organic');
-        if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = '';
-        if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = '';
-        if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = 'PPKA Stasiun';
-        if (document.getElementById('ppka-name-display')) document.getElementById('ppka-name-display').innerHTML = '';
-        if (document.getElementById('ppka-nonorg-name')) document.getElementById('ppka-nonorg-name').value = '';
-        if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = '-';
-      }
+      applyPPKADataToPanel(hid, ppkaData);
 
       // 2. Sinkronisasi Data Evaluasi / Kegiatan (Hasil, Komponen, Masalah, Rencana)
       let kegData = null;
@@ -1684,6 +1647,8 @@
         const res = await fetch(`/api/wo-detail?hid=${hid}`);
         const data = await res.json();
         woDetailCache.set(String(hid), { ts: Date.now(), data });
+        // WO berganti saat detail masih dimuat: jangan isi panel dengan data WO lama
+        if (String(hid) !== String(activeHid || '')) return;
         currentItems = data.items || [];
         activeDetail = data.detail || {};
         renderTable();
@@ -3086,6 +3051,7 @@
 
 
     let confirmedPPKAData = null;
+    let ppkaConfirmSeq = 0;
 
     function togglePPKAType(type) {
       const orgSec = document.getElementById('ppka-organic-section');
@@ -3099,13 +3065,77 @@
       }
     }
 
-    function onPPKANippInput() {
-      // Ketika NIPP diubah, reset nama, jabatan, dan display
+    function setPPKAStatus(message, tone) {
+      const el = document.getElementById('ppka-name-display');
+      if (!el) return;
+      const toneClass = tone === 'success' ? 'text-emerald-400 font-semibold'
+        : tone === 'pending' ? 'text-amber-400 font-semibold'
+        : tone === 'warn' ? 'text-amber-400'
+        : tone === 'error' ? 'text-rose-400 font-semibold'
+        : '';
+      el.className = ('min-h-[16px] text-[11px] leading-tight ' + toneClass).trim();
+      el.textContent = message || '';
+    }
+
+    function resetPPKAConfirmationState() {
+      // Naikkan token agar respons yang masih berjalan tidak lagi dianggap aktif
+      ppkaConfirmSeq += 1;
       confirmedPPKAData = null;
+      setPPKAStatus('', 'neutral');
+      const btn = document.getElementById('btn-confirm-ppka');
+      if (btn) btn.disabled = false;
+    }
+
+    function resetPPKAPanelForContext() {
+      resetPPKAConfirmationState();
+      const defaultRadio = document.querySelector('input[name="ppka-type"][value="organic"]');
+      if (defaultRadio) defaultRadio.checked = true;
+      togglePPKAType('organic');
+      if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = '';
       if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = '';
       if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = 'PPKA Stasiun';
-      const displayEl = document.getElementById('ppka-name-display');
-      if (displayEl) displayEl.innerHTML = '';
+      if (document.getElementById('ppka-nonorg-name')) document.getElementById('ppka-nonorg-name').value = '';
+      if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = '-';
+    }
+
+    function applyPPKADataToPanel(hid, ppkaData) {
+      // Jangan tampilkan detail PPKA untuk WO yang bukan WO aktif
+      if (String(hid) !== String(activeHid || '')) return;
+      resetPPKAPanelForContext();
+      if (!ppkaData) return;
+
+      const isNonOrg = (ppkaData.type === 'non organic' || ppkaData.type === 'non_organic');
+      const typeRadio = document.querySelector(`input[name="ppka-type"][value="${isNonOrg ? 'non organic' : 'organic'}"]`);
+      if (typeRadio) typeRadio.checked = true;
+      togglePPKAType(isNonOrg ? 'non organic' : 'organic');
+
+      if (isNonOrg) {
+        if (document.getElementById('ppka-nonorg-name')) document.getElementById('ppka-nonorg-name').value = ppkaData.name || '';
+        if (document.getElementById('ppka-nonorg-email')) document.getElementById('ppka-nonorg-email').value = ppkaData.email || '-';
+      } else {
+        if (document.getElementById('ppka-nipp')) document.getElementById('ppka-nipp').value = ppkaData.nipp || '';
+        if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = ppkaData.name || '';
+        if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = ppkaData.position || 'PPKA Stasiun';
+      }
+    }
+
+    function onPPKATypeChange(type) {
+      resetPPKAConfirmationState();
+      togglePPKAType(type);
+      persistCurrentKegiatanAndPPKA();
+    }
+
+    function onPPKANippInput() {
+      // Ketika NIPP diubah, hasil verifikasi sebelumnya tidak lagi berlaku
+      resetPPKAConfirmationState();
+      if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = '';
+      if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = 'PPKA Stasiun';
+      persistCurrentKegiatanAndPPKA();
+    }
+
+    function onPPKAProfileInput() {
+      // Nama/jabatan yang diedit manual tidak boleh memakai fallback hasil verifikasi
+      resetPPKAConfirmationState();
       persistCurrentKegiatanAndPPKA();
     }
 
@@ -3149,53 +3179,70 @@
     async function confirmPPKAOrganik() {
       const nippInput = document.getElementById('ppka-nipp');
       const nipp = (nippInput ? nippInput.value : '').trim();
-      const displayEl = document.getElementById('ppka-name-display');
       const btn = document.getElementById('btn-confirm-ppka');
+      const hid = activeHid ? String(activeHid) : '';
 
+      if (btn && btn.disabled) return; // cegah klik/Enter ganda saat request berjalan
       if (!nipp) {
         alert('Masukkan NIPP PPKA Organik (5 digit) terlebih dahulu.');
         return;
       }
-
-      if (displayEl) {
-        displayEl.innerHTML = '<span class="text-amber-400 font-semibold animate-pulse">⏳ Memeriksa ke server KAI...</span>';
+      if (!hid) {
+        setPPKAStatus('Pilih Work Order terlebih dahulu.', 'warn');
+        return;
       }
+
+      const token = ++ppkaConfirmSeq;
+      confirmedPPKAData = null;
       if (btn) btn.disabled = true;
+      setPPKAStatus('⏳ Memeriksa ke server KAI...', 'pending');
+
+      // Token mendeteksi perubahan konteks A-B-A; pemeriksaan langsung menangkap perubahan lain
+      const isCurrent = () => token === ppkaConfirmSeq
+        && String(activeHid || '') === hid
+        && (document.getElementById('ppka-nipp')?.value || '').trim() === nipp
+        && (document.querySelector('input[name="ppka-type"]:checked')?.value || 'organic') === 'organic';
 
       try {
-        const queryParams = `nipp=${encodeURIComponent(nipp)}${activeHid ? `&hid=${encodeURIComponent(activeHid)}` : ''}`;
-        const res = await fetch(`/api/ppka/confirm?${queryParams}`);
-        const data = await res.json();
-        if (res.ok && data.found && data.data && data.data.name) {
-          // Data resmi murni dari server KAI
-          confirmedPPKAData = data.data;
-          const officialName = data.data.name;
-          const officialPosition = data.data.position || 'Pengatur Perjalanan Kereta Api';
-          if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = officialName;
-          if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = officialPosition;
-          if (displayEl) {
-            displayEl.innerHTML = `
-              <span class="text-emerald-400 font-bold">✓ ${officialName}</span>
-              <span class="text-slate-400 text-[10px] block">${officialPosition}</span>
-            `;
-          }
-          log(`[PPKA] Terkonfirmasi dari server: ${officialName} (${officialPosition})`);
+        const res = await fetch('/api/ppka/confirm', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ hid: hid, nipp: nipp })
+        });
+        let data = {};
+        try { data = await res.json(); } catch (err) { data = {}; }
+        if (!data || typeof data !== 'object') data = {};
+        if (!isCurrent()) return;
+
+        const payload = data.data;
+        const nama = payload && typeof payload.nama === 'string' ? payload.nama.trim() : '';
+        const jabatan = payload && typeof payload.jabatan === 'string' ? payload.jabatan.trim() : '';
+        const nippMatches = Boolean(payload) && typeof payload.nipp === 'string' && payload.nipp.trim() === nipp;
+        if (res.ok && data.ok === true && data.result === 'success' && nippMatches && nama && jabatan) {
+          // Simpan bentuk internal yang dipakai fallback submit
+          confirmedPPKAData = { nipp: nipp, name: nama, position: jabatan };
+          if (document.getElementById('ppka-organic-name')) document.getElementById('ppka-organic-name').value = nama;
+          if (document.getElementById('ppka-organic-position')) document.getElementById('ppka-organic-position').value = jabatan;
+          setPPKAStatus('OTP Valid', 'success');
+          persistCurrentKegiatanAndPPKA();
+          log(`[PPKA] Terkonfirmasi dari server: ${nama} (${jabatan})`);
         } else {
-          // Tidak ditemukan di server KAI
           confirmedPPKAData = null;
-          if (displayEl) {
-            displayEl.innerHTML = `<span class="text-amber-400 text-[11px] block font-medium">⚠️ NIPP ${nipp} belum terdaftar otomatis di server KAI. Silakan lengkapi Nama Petugas di bawah:</span>`;
-          }
-          log(`[PPKA] NIPP ${nipp} tidak ditemukan otomatis di server KAI. Anda dapat mengisi nama petugas secara manual.`);
+          const envelopeSuccess = res.ok && data.ok === true && data.result === 'success';
+          const serverMessage = !envelopeSuccess && typeof data.message === 'string' ? data.message.trim() : '';
+          const message = serverMessage || (res.status === 401 ? 'Sesi login KAI berakhir. Silakan login ulang.' : 'Gagal memverifikasi NIPP ke server.');
+          const tone = res.status === 401 ? 'error' : 'warn';
+          setPPKAStatus(`${tone === 'error' ? '❌' : '⚠️'} ${message}`, tone);
+          log(`[PPKA] Verifikasi NIPP ${nipp} gagal: ${data.result || res.status}`);
         }
       } catch (err) {
+        if (!isCurrent()) return;
+        confirmedPPKAData = null;
+        setPPKAStatus('❌ Gagal memverifikasi NIPP ke server.', 'error');
         log(`[PPKA] Gagal menghubungi server: ${err.message}`);
-        if (displayEl) {
-          displayEl.innerHTML = `<span class="text-rose-400 text-[11px] block font-semibold">❌ Gagal memverifikasi NIPP ke server.</span>`;
-        }
       } finally {
-        if (btn) btn.disabled = false;
-        persistCurrentKegiatanAndPPKA();
+        // Hanya request aktif yang boleh mengaktifkan tombol
+        if (token === ppkaConfirmSeq && btn) btn.disabled = false;
       }
     }
 
